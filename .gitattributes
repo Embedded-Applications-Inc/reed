@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.cmd text eol=crlf
+
+# Sample documents test exact bytes, so git must not change their line endings
+test/samples/** -text

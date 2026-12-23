@@ -1,0 +1,102 @@
+# Reed: build plan
+
+The working detail behind [PLAN.md](PLAN.md). Tick items off as they land.
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Platforms | Windows, macOS and Linux. Mobile stays possible because `src/editor` has no Electron code |
+| Language and shell | TypeScript, Electron |
+| User interface | Plain TypeScript and CSS, no framework. Version 1 has one editor, an outline and a status bar |
+| Windows | One document per window. Opening a file that is already open brings its window forward |
+| Saving | Manual save, plus a recovery copy kept outside the document so a crash does not lose work |
+| Dollar signs | `$` starts math only when no space follows it, and ends math only when no space comes before it and no digit follows it. `$5 and $6` stays as text |
+
+## What a quick trial showed
+
+I tried the editor and math libraries in a scratch folder before writing this:
+
+- **Line endings need our own handling.** CodeMirror turns every line ending into `\n`, so saving its text directly would rewrite Windows files. Reed records the ending on open and restores it on save.
+- **Math fits into the Markdown parser.** A small extension of about 20 lines picked out `$...$` and `$$...$$` correctly, including inside table cells, and left `_` and `*` within math alone.
+- **Tables, task boxes and Mermaid blocks** are already recognised by the parser.
+- **Bad math is safe.** KaTeX returns an error marker instead of failing.
+- **Large files are workable.** A 0.85 MB document parsed in 0.44 seconds, and the editor can parse in the background.
+- **Mermaid is 2.7 MB** as a single file, so it loads only when needed.
+
+Not tried yet: Electron itself, drawing a Mermaid diagram, and how hidden syntax feels while typing.
+
+## Step 1: shell and files
+
+- [ ] Create the project with electron-vite, TypeScript in strict mode, Vitest and a git repository
+- [ ] Open one window with a CodeMirror editor in plain Markdown mode
+- [ ] Lock down the page: no direct disk access, only named operations such as open and save
+- [ ] Menus and keys: `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`
+- [ ] Open by drag and drop, from the recent list, and from the command line
+- [ ] Record and restore line endings, the byte order mark, and whether the file ends with a newline
+- [ ] Save through a temporary file and then swap it in, so a crash cannot leave half a file
+- [ ] Ask before closing with unsaved changes, and before overwriting a file that changed on disk
+- [ ] Remember window size and position
+
+**Mixed line endings:** if a file mixes both kinds, Reed says so and saves with the more common one. It never rewrites a file you have not edited.
+
+**Check:** tests open and save sample files (Windows, Unix, with a byte order mark, no final newline, accented text) and compare the bytes.
+
+## Step 2: in-place rendering
+
+Do this in order, since each item builds on the one before:
+
+- [ ] The reveal rule: syntax shows when the cursor or selection touches that element, and hides otherwise
+- [ ] Bold, italic, strikethrough, inline code
+- [ ] Headings, quotes, rules
+- [ ] Links: `Ctrl+click` opens them in the browser
+- [ ] Lists and clickable task boxes; Enter continues a list, Tab indents it
+- [ ] Images, including relative paths, with a placeholder when missing
+- [ ] Code blocks with syntax highlighting
+- [ ] Formatting keys: `Ctrl+B`, `Ctrl+I`, `Ctrl+K`, `Ctrl+1` to `Ctrl+6`
+
+**Check:** tests cover the reveal rule, and that arrow keys, selection, copy and undo act on the real text. Then you use it for a day of real notes before step 3.
+
+**Decision point:** if in-place editing still feels wrong after a few rounds, the fallback is source and preview side by side, which reuses everything else.
+
+## Step 3: math and Mermaid
+
+- [ ] Add the math rules above to the parser
+- [ ] Render inline and block math with KaTeX, with its fonts bundled so it works offline
+- [ ] Load Mermaid the first time a diagram appears
+- [ ] Redraw a diagram after a short pause in typing, and reuse unchanged ones
+- [ ] Keep the last good diagram, with the error under it, while the source is invalid
+- [ ] Follow the light or dark theme
+
+**Check:** a sample document with every kind of math and the common diagram types, plus broken examples of each.
+
+## Step 4: tables and everyday features
+
+- [ ] Rendered tables, with formatting and math inside cells; click to edit the source
+- [ ] Insert a table, and tidy a table's column spacing on request
+- [ ] Outline panel that follows the cursor
+- [ ] Find and replace, including text inside rendered parts
+- [ ] Source mode (`Ctrl+/`), keeping the cursor in place
+- [ ] Light, dark and system themes; word count in the status bar
+- [ ] Clean up HTML before showing it
+
+**Check:** this file and PLAN.md read properly in Reed, and typing in a 1 MB document has no visible lag.
+
+## Step 5: export and packaging
+
+- [ ] Export to a single HTML file, with math and diagrams included
+- [ ] Export to PDF, avoiding page breaks inside diagrams and tables
+- [ ] App icon
+- [ ] Windows installer and portable zip, with Reed offered as an app for `.md` files
+- [ ] Linux and macOS packages, each built on its own system
+- [ ] A `.release.json`, so Reed can be released with Sprig's Build button
+
+**Check:** install on a clean Windows PC with the network off, open a file by double-click, and export it.
+
+## Open questions
+
+None of these block step 1.
+
+1. Will other people install Reed? If so, budget for signing certificates before step 5.
+2. Is there a Mac available to build and test on?
+3. Which Typora features do you use most that are not listed here?
