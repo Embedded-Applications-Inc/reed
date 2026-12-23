@@ -18,7 +18,7 @@ Mermaid and KaTeX (math) are JavaScript libraries, so they run directly in the a
 | TypeScript + Tauri | Windows, macOS, Linux | Android, iOS | Direct | Needs Rust (not installed here); each OS uses its own web engine, so rendering can differ |
 | Dart + Flutter (as Sprig) | Windows, macOS, Linux | Android, iOS | Mermaid needs an embedded web view | The in-place editor would have to be written mostly from scratch |
 
-**Android and iOS:** Electron does not run on either. To keep them possible, the editor lives in its own folder with no Electron code in it. A later mobile app could wrap that folder with Capacitor, and would need its own file access and a touch layout. If mobile is a firm requirement, choose Tauri before starting.
+**Android and iOS:** Electron does not run on either, so phones get a web app later: the same editor running in the browser, which people can add to their home screen. To allow that, the editor lives in its own folder with no Electron code in it. The reasons, and what is still undecided, are in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
 
 ## How it works
 
@@ -60,7 +60,7 @@ All are open source under permissive terms (MIT, or Apache 2.0 for DOMPurify). T
 - Folder sidebar and tabs
 - Pasting images into an assets folder
 - Custom themes, Word export, spell-check settings
-- Mobile
+- A web app for phones
 
 ## Steps
 

@@ -6,7 +6,7 @@ The working detail behind [PLAN.md](PLAN.md). Tick items off as they land.
 
 | Topic | Decision |
 | --- | --- |
-| Platforms | Windows, macOS and Linux. Mobile stays possible because `src/editor` has no Electron code |
+| Platforms | Windows, macOS and Linux with Electron. A web app for phones comes later and uses the same editor, so `src/editor` has no Electron code |
 | Language and shell | TypeScript, Electron |
 | User interface | Plain TypeScript and CSS, no framework. Version 1 has one editor, an outline and a status bar |
 | Windows | One document per window. Opening a file that is already open brings its window forward |
@@ -30,6 +30,7 @@ Not tried yet: Electron itself, drawing a Mermaid diagram, and how hidden syntax
 
 - [ ] Create the project with electron-vite, TypeScript in strict mode, Vitest and a git repository
 - [ ] Open one window with a CodeMirror editor in plain Markdown mode
+- [ ] Put all file operations behind one small interface, so the web app can supply its own version later
 - [ ] Lock down the page: no direct disk access, only named operations such as open and save
 - [ ] Menus and keys: `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`
 - [ ] Open by drag and drop, from the recent list, and from the command line
@@ -55,7 +56,7 @@ Do this in order, since each item builds on the one before:
 - [ ] Code blocks with syntax highlighting
 - [ ] Formatting keys: `Ctrl+B`, `Ctrl+I`, `Ctrl+K`, `Ctrl+1` to `Ctrl+6`
 
-**Check:** tests cover the reveal rule, and that arrow keys, selection, copy and undo act on the real text. Then you use it for a day of real notes before step 3.
+**Check:** tests cover the reveal rule, and that arrow keys, selection, copy and undo act on the real text. Then you use it for a day of real notes before step 3. Also open the editor in a phone browser, as the first trial of the web app.
 
 **Decision point:** if in-place editing still feels wrong after a few rounds, the fallback is source and preview side by side, which reuses everything else.
 
@@ -95,8 +96,4 @@ Do this in order, since each item builds on the one before:
 
 ## Open questions
 
-None of these block step 1.
-
-1. Will other people install Reed? If so, budget for signing certificates before step 5.
-2. Is there a Mac available to build and test on?
-3. Which Typora features do you use most that are not listed here?
+These are tracked in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md), including what the phone version should do. None of them block step 1.
