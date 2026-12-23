@@ -25,12 +25,13 @@ it('draws every kind in the sample document, and names what is wrong with its tw
     await page.locator('.cm-scroller').evaluate((element) => (element.scrollTop += 300))
     return `${drawn.size} drawn, ${wrong.size} wrong`
   }, { timeout: 15_000 }).toBe('10 drawn, 4 wrong')
-  expect([...wrong]).toEqual([
+  // In any order, because each is reported when it is ready.
+  expect([...wrong]).toEqual(expect.arrayContaining([
     '\\frac{1',
     expect.stringMatching(/^Formula problem\. /),
     expect.stringMatching(/^Diagram problem\. Line 2: /),
     'Diagram problem. Unknown diagram type. The first line should name one, such as "flowchart LR".',
-  ])
+  ]))
 })
 
 it('keeps the last good diagram while the source has a mistake', async () => {

@@ -12,7 +12,9 @@ import {
 import type { Command, EditorView, KeyBinding } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { blockBetween } from './preview/blocks.ts'
-import { contentColumn, lineInfo, touchesPrefix } from './preview/linePrefix.ts'
+import { contentColumn, lineInfo, nextLineStart, touchesPrefix } from './preview/linePrefix.ts'
+import { reveal } from './preview/reveal.ts'
+import { insertTable, moveToCell } from './tables.ts'
 
 const STYLES = {
   bold: { node: 'StrongEmphasis', mark: '**' },
@@ -178,9 +180,9 @@ export function toggleHeading(level: number): StateCommand {
 }
 
 /** In a list, Tab moves an item under the one above it. Elsewhere it is an ordinary tab. */
-export const tab: StateCommand = (target) => shiftItems(target, 'in') || insertTab(target)
+export const tab: StateCommand = (target) => moveToCell(1)(target) || shiftItems(target, 'in') || insertTab(target)
 
-export const shiftTab: StateCommand = (target) => shiftItems(target, 'out')
+export const shiftTab: StateCommand = (target) => moveToCell(-1)(target) || shiftItems(target, 'out')
 
 function shiftItems({ state, dispatch }: Parameters<StateCommand>[0], direction: 'in' | 'out'): boolean {
   const items: SyntaxNode[] = []
@@ -261,7 +263,7 @@ const closeBlock: StateCommand = ({ state, dispatch }) => {
   })
   if (marks.length % 2 === 1) return false
 
-  const lead = state.sliceDoc(line.from, prefix.to).replace(/[^\s>]/g, ' ')
+  const lead = nextLineStart(state, line)
   const gap = /[^\s>]/.test(rest[0] ?? '') ? `\n${lead.trimEnd()}` : ''
   dispatch(
     state.update({
@@ -289,7 +291,7 @@ export const enter: StateCommand = (target) => {
 /** Backspace at the start of a heading or task takes its marker away and keeps the text. */
 export const deleteMarker: StateCommand = ({ state, dispatch }) => {
   const { main, ranges } = state.selection
-  if (!main.empty || ranges.length > 1 || state.readOnly) return false
+  if (!main.empty || ranges.length > 1 || state.readOnly || isSourceView(state)) return false
   const { prefix } = lineInfo(state, state.doc.lineAt(main.head))
   if (main.head !== prefix.to) return false
   const from = prefix.heading?.from ?? prefix.task?.from
@@ -357,8 +359,14 @@ function moveEach(view: EditorView, select: boolean, move: (range: SelectionRang
 
 /** Where a line's own text starts, if `position` is in the hidden markers before it. */
 export function textStart(state: EditorState, position: number): number {
+  if (isSourceView(state)) return position
   const { prefix } = lineInfo(state, state.doc.lineAt(position))
   return touchesPrefix(prefix, position) ? prefix.to : position
+}
+
+/** Nothing is hidden in the source view, so the keys need not skip anything. */
+function isSourceView(state: EditorState): boolean {
+  return state.field(reveal, false) === undefined
 }
 
 function selectedLines(state: EditorState, range: SelectionRange): Line[] {
@@ -386,6 +394,7 @@ export const reedKeymap: readonly KeyBinding[] = [
   { key: 'Mod-b', run: toggleStyle('bold') },
   { key: 'Mod-i', run: toggleStyle('italic') },
   { key: 'Mod-k', run: insertLink },
+  { key: 'Mod-t', run: insertTable },
   ...[1, 2, 3, 4, 5, 6].map((level) => ({ key: `Mod-${level}`, run: toggleHeading(level) })),
   { key: 'Tab', run: tab, shift: shiftTab },
   { key: 'Enter', run: enter },

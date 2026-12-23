@@ -24,7 +24,7 @@ export type SaveResult =
   | { status: 'cancelled' }
   | { status: 'failed' }
 
-export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | EditorCommand
+export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | 'outline' | EditorCommand
 
 export interface FileHost {
   /** The document this window should show. */

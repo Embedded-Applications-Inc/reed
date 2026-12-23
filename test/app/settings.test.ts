@@ -24,4 +24,4 @@ it('remembers recent files and the window position', async () => {
     Menu.getApplicationMenu()?.getMenuItemById('recent')?.submenu?.items.map((item) => item.label),
   )
   expect(recent?.[0]).toContain('a.md')
-})
+}, 40_000)

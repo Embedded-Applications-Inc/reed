@@ -4,6 +4,7 @@ import { EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@co
 import { blockImages, darkTheme, renderedBlocks } from './blocks.ts'
 import { previewDecorations, type PreviewOptions } from './decorations.ts'
 import { linkTarget } from './links.ts'
+import { tablePosition } from './tableWidget.ts'
 import { holdPreview, redrawPreview, reveal, revealing } from './reveal.ts'
 
 export { redrawPreview }
@@ -51,7 +52,7 @@ export function preview(options: PreviewOptions, openLink: (target: string) => v
           return true
         }
       }
-      holdPreview(view)
+      holdPreview(view, event.shiftKey ? null : tablePosition(view, event))
       return false
     },
   })
@@ -59,8 +60,9 @@ export function preview(options: PreviewOptions, openLink: (target: string) => v
 }
 
 function linkUnder(view: EditorView, event: MouseEvent, element: Element): string | null {
-  const inDiagram = element.closest('[data-link]')?.getAttribute('data-link')
-  if (inDiagram) return inDiagram
+  // Links in diagrams, tables and HTML carry their address.
+  const address = element.closest('[data-link]')?.getAttribute('data-link')
+  if (address) return address
   if (!element.closest('.reed-link')) return null
   return linkAt(view.state, view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.posAtDOM(element))
 }

@@ -12,6 +12,8 @@ export class DiagramWidget extends WidgetType {
   readonly source: string
   readonly good: string | null
   readonly imageUrl: (source: string) => string | null
+  /** Changes when images are looked for in another folder, so that they are loaded again. */
+  readonly images: string | null
   readonly dark: boolean
   readonly style: string | null
   constructor(
@@ -26,6 +28,7 @@ export class DiagramWidget extends WidgetType {
     this.source = source
     this.good = good
     this.imageUrl = imageUrl
+    this.images = imageUrl('image')
     this.style = style
   }
 
@@ -35,7 +38,7 @@ export class DiagramWidget extends WidgetType {
   }
 
   override eq(other: DiagramWidget): boolean {
-    if (other.source !== this.source || other.dark !== this.dark || other.style !== this.style) return false
+    if (other.source !== this.source || other.dark !== this.dark || other.style !== this.style || other.images !== this.images) return false
     // The earlier picture makes no difference once this one could be drawn.
     return other.good === this.good || hasPicture(this.source)
   }

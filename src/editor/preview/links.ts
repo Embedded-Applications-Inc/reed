@@ -2,22 +2,37 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
 import type { SyntaxNode, Tree } from '@lezer/common'
 
+/** The text that a link was parsed from. */
+export interface LinkSource {
+  read(from: number, to: number): string
+  /** The address defined as `[name]: address`, or null. */
+  reference(name: string): string | null
+}
+
 /** The address a link, image or bare web address points to, or null if it is only text in brackets. */
 export function linkTarget(state: EditorState, node: SyntaxNode): string | null {
-  if (node.name === 'URL') return withScheme(clean(state.sliceDoc(node.from, node.to)))
+  return targetOf(node, { read: (from, to) => state.sliceDoc(from, to), reference: (name) => reference(state, name) })
+}
+
+export function targetOf(node: SyntaxNode, source: LinkSource): string | null {
+  if (node.name === 'URL') return withScheme(clean(source.read(node.from, node.to)))
   const url = node.getChild('URL')
   if (url) {
-    const target = clean(state.sliceDoc(url.from, url.to))
+    const target = clean(source.read(url.from, url.to))
     return node.name === 'Autolink' ? withScheme(target) : target
   }
   const marks = node.getChildren('LinkMark')
   const [open, close] = marks
   if (!open || !close) return null
   // `[text]()` has a place for an address but none in it.
-  if (marks.length > 2 && state.sliceDoc(close.to, close.to + 1) === '(') return null
+  if (marks.length > 2 && source.read(close.to, close.to + 1) === '(') return null
   const label = node.getChild('LinkLabel')
-  const named = label && label.to - label.from > 2 ? state.sliceDoc(label.from + 1, label.to - 1) : state.sliceDoc(open.to, close.from)
-  return references(state).get(normalize(named)) ?? null
+  const named = label && label.to - label.from > 2 ? source.read(label.from + 1, label.to - 1) : source.read(open.to, close.from)
+  return source.reference(named)
+}
+
+export function reference(state: EditorState, name: string): string | null {
+  return references(state).get(normalize(name)) ?? null
 }
 
 const referenceCache = new WeakMap<Tree, Map<string, string>>()

@@ -2,10 +2,13 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, type DecorationSet } from '@codemirror/view'
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
+import { frontMatterEnd } from '../frontMatter.ts'
 import { renderedBlocks } from './blocks.ts'
+import { BreakWidget, HtmlWidget, isInlineTag, readTag, tagLink } from './html.ts'
 import { lineInfo, touchesPrefix, type LineInfo } from './linePrefix.ts'
 import { linkTarget } from './links.ts'
 import { InlineMathWidget } from './mathWidgets.ts'
+import { closingTag } from './tableWidget.ts'
 import { BulletWidget, ImageWidget, LanguageWidget, RuleWidget, TaskWidget } from './widgets.ts'
 
 export interface PreviewOptions {
@@ -19,8 +22,8 @@ const quiet = Decoration.mark({ class: 'reed-quiet' })
 const BULLETS = ['•', '◦', '▪']
 
 /**
- * How the visible part of a document looks. The text itself never changes. Formulas and diagrams
- * that take whole lines are drawn in blocks.ts.
+ * How the visible part of a document looks. The text itself never changes. Formulas, diagrams,
+ * tables and HTML that take whole lines are drawn in blocks.ts.
  *
  * Markers are hidden unless one of `ends` (the two ends of each selection) touches the element
  * they belong to. Markers at the start of a line show only when the cursor moves into them.
@@ -45,6 +48,10 @@ export function previewDecorations(
   }
 
   const { hidden: replaced } = state.field(renderedBlocks)
+  const settings = frontMatterEnd(state.doc)
+  const read = (from: number, to: number): string => state.sliceDoc(from, to)
+  /** Closing HTML tags that belong to an opening one, and whether they show. */
+  const closing = new Map<number, 'hidden' | 'shown'>()
   const seen = new Set<number>()
   for (const range of visible) {
     const first = state.doc.lineAt(range.from)
@@ -62,6 +69,7 @@ export function previewDecorations(
 
     const enter = (ref: SyntaxNodeRef): boolean | undefined => {
       const { name, from, to } = ref
+      if (from < settings && name !== 'Document') return false
       switch (name) {
         case 'StrongEmphasis':
         case 'Emphasis':
@@ -131,12 +139,37 @@ export function previewDecorations(
         case 'ProcessingInstructionBlock':
         case 'Table':
         case 'LinkReference': {
+          if (replaced.has(from)) return false
           const lines = inside(ref)
           const look = name === 'Table' ? 'reed-table' : 'reed-raw'
           for (let number = lines.from; number <= lines.to; number++) addClass(state.doc.line(number).from, look)
           return name === 'Table' ? undefined : false
         }
-        case 'HTMLTag':
+        case 'HTMLTag': {
+          const source = read(from, to)
+          const tag = readTag(source)
+          const known = closing.get(from)
+          if (known === 'hidden') hide(from, to)
+          else if (known === 'shown' || !tag || tag.closing) found.push(quiet.range(from, to))
+          else if (tag.name === 'br' && !touched(from, to)) hide(from, to, Decoration.replace({ widget: new BreakWidget() }))
+          else if (tag.name === 'img') {
+            const widget = new HtmlWidget(source, options.imageUrl, 'line')
+            if (touched(from, to)) found.push(quiet.range(from, to), Decoration.widget({ widget, side: 1 }).range(to))
+            else hide(from, to, Decoration.replace({ widget }))
+          } else {
+            const end = isInlineTag(tag.name) ? closingTag(ref.node, tag.name, read) : null
+            if (!end) found.push(quiet.range(from, to))
+            else {
+              const shown = touched(from, end.to)
+              closing.set(end.from, shown ? 'shown' : 'hidden')
+              const target = tag.name === 'a' ? tagLink(source) : null
+              if (end.from > to) found.push((target ? linkMark(target) : Decoration.mark({ tagName: tag.name })).range(to, end.from))
+              if (shown) found.push(quiet.range(from, to))
+              else hide(from, to)
+            }
+          }
+          return false
+        }
         case 'Comment':
           found.push(quiet.range(from, to))
           return false
@@ -159,6 +192,7 @@ export function previewDecorations(
       seen.add(line.from)
       const { prefix, quoteDepth, listDepth, headingLevel } = info(number)
       const classes = lineClasses.get(line.from) ?? []
+      if (line.from < settings) classes.push('reed-raw')
       if (headingLevel > 0 && !isUnfinishedHeading(state, line.from, prefix.heading !== null, touched)) {
         classes.push('reed-heading', `reed-h${headingLevel}`)
       }

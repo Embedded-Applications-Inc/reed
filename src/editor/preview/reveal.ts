@@ -6,6 +6,9 @@ export const redrawPreview = StateEffect.define<null>()
 
 const hold = StateEffect.define<boolean>()
 
+/** Where the cursor goes if the mouse button comes up without a selection. */
+const clicks = new WeakMap<EditorView, number>()
+
 interface Reveal {
   /** Where source must show: the two ends of each selection. */
   ends: readonly number[]
@@ -30,7 +33,13 @@ const releaseWithMouse = ViewPlugin.fromClass(
   class {
     readonly #view: EditorView
     readonly #release = (): void => {
-      if (this.#view.state.field(reveal).held) this.#view.dispatch({ effects: hold.of(false) })
+      const view = this.#view
+      const place = clicks.get(view)
+      clicks.delete(view)
+      if (!view.state.field(reveal).held) return
+      const effects = hold.of(false)
+      if (place === undefined || !view.state.selection.main.empty) view.dispatch({ effects })
+      else view.dispatch({ effects, selection: { anchor: Math.min(place, view.state.doc.length) }, scrollIntoView: true, userEvent: 'select.pointer' })
     }
 
     constructor(view: EditorView) {
@@ -48,7 +57,13 @@ const releaseWithMouse = ViewPlugin.fromClass(
 
 export const revealing: Extension = [reveal, releaseWithMouse]
 
-export function holdPreview(view: EditorView): void {
+/**
+ * Keeps the text in place until the mouse button comes up. `place` is where a plain click on
+ * something drawn puts the cursor, because the editor itself only knows where the drawing starts.
+ */
+export function holdPreview(view: EditorView, place: number | null): void {
+  if (place === null) clicks.delete(view)
+  else clicks.set(view, place)
   view.dispatch({ effects: hold.of(true) })
 }
 

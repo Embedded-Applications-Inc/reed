@@ -91,16 +91,25 @@ Still to do by hand before step 3:
 
 ## Step 4: tables and everyday features
 
-- [ ] Rendered tables, with formatting and math inside cells; click to edit the source
-- [ ] Insert a table, and tidy a table's column spacing on request
-- [ ] Outline panel that follows the cursor
-- [ ] Find and replace, including text inside rendered parts
-- [ ] Source mode (`Ctrl+/`), keeping the cursor in place
-- [ ] Light, dark and system themes; word count in the status bar
-- [ ] Clean up HTML before showing it
-- [ ] Show the settings block some files start with (between `---` lines) as plain text; for now it can look like a rule and a heading
+- [x] Rendered tables, with formatting and math inside cells; click to edit the source
+- [x] Insert a table, and tidy a table's column spacing on request
+- [x] Outline panel that follows the cursor
+- [x] Find and replace, including text inside rendered parts
+- [x] Source mode (`Ctrl+/`), keeping the cursor in place
+- [x] Light, dark and system themes; word count in the status bar
+- [x] Clean up HTML before showing it
+- [x] Show the settings block some files start with (between `---` lines) as plain text
 
 **Check:** this file and PLAN.md read properly in Reed, and typing in a 1 MB document has no visible lag.
+
+**Built 23 December 2026.** `test/samples/tables-and-html.md` is the sample document. What was settled on the way:
+
+- A click in a drawn table puts the cursor at that place in its source. While the source shows, the drawn table does not, because the source can be read by itself.
+- `Tab` moves between cells and adds a row after the last one. Tidying never happens by itself, so it does not add changes to git diffs.
+- HTML is shown only if all of it is on a short list of allowed elements and every element is closed. DOMPurify cleans it before it reaches the page. Images and links follow the same rules as those in Markdown.
+- Search works on the Markdown text. Going to a match inside something drawn shows its source.
+- In a 1 MB file with thousands of tables, a key press takes 13 ms (median) and 20 ms at worst. With the outline open there is a pause of about 65 ms after you stop typing.
+- If an address is defined elsewhere, as in `[name]: address`, a table that uses it shows a change to it only after the table is drawn again.
 
 ## Step 5: export and packaging
 

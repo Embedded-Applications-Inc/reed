@@ -5,6 +5,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeTheme,
   session,
   shell,
   type BaseWindow,
@@ -18,7 +19,7 @@ import { describeError, readDocument } from './files.ts'
 import { registerImageScheme, serveImages } from './images.ts'
 import { linkAction } from './localLinks.ts'
 import { buildMenu } from './menu.ts'
-import { RecentFiles, RecoveryStore, samePath } from './store.ts'
+import { RecentFiles, RecoveryStore, samePath, Settings } from './store.ts'
 
 // Lets the tests, or a second copy of Reed, keep separate settings.
 const dataFolderOverride = process.env['REED_DATA_DIR']
@@ -69,6 +70,11 @@ async function start(): Promise<void> {
   const dataFolder = app.getPath('userData')
   const recent = new RecentFiles(dataFolder)
   const recovery = new RecoveryStore(dataFolder)
+  settings = new Settings(dataFolder)
+  nativeTheme.themeSource = settings.theme
+  nativeTheme.on('updated', () => {
+    for (const open of documents) open.updateBackground()
+  })
   services = {
     dataFolder,
     recent,
@@ -100,6 +106,7 @@ async function start(): Promise<void> {
 }
 
 let services: WindowServices
+let settings: Settings
 
 function newWindow(): DocumentWindow {
   const created = new DocumentWindow(services, documents.size)
@@ -188,9 +195,15 @@ function refreshMenu(): void {
         services.recent.clear()
         refreshMenu()
       },
+      setTheme: (theme) => {
+        settings.theme = theme
+        nativeTheme.themeSource = theme
+        refreshMenu()
+      },
       command: (command, window) => documentIn(window)?.send(command),
     },
     services.recent.paths,
+    settings.theme,
   )
   Menu.setApplicationMenu(menu)
 }

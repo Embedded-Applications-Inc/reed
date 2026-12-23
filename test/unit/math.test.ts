@@ -35,10 +35,6 @@ describe('math in a line', () => {
     expect(plain('\\$x$ `$a$` $HOME `b$`')).toBe('$x$ $a$ $HOME b$')
   })
 
-  it('works inside table cells', () => {
-    expect(plain('¦ a ¦\n¦---¦\n¦ $x^2$ ¦')).toBe('| a |\n|---|\n| {x^2} |')
-  })
-
   it.each([
     ['a $x|^2$ b', 'a $x^2$ b'],
     ['a |$x$ b', 'a $x$ b'],

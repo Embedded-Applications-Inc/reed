@@ -2,20 +2,26 @@ import { syntaxTree } from '@codemirror/language'
 import { Facet, StateField, type ChangeDesc, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { frontMatterEnd } from '../frontMatter.ts'
+import { tableParts } from '../tables.ts'
 import { DiagramWidget } from './diagramWidget.ts'
 import { hasPicture } from './diagrams.ts'
+import { canShow, HtmlWidget } from './html.ts'
 import { lineInfo } from './linePrefix.ts'
 import { MathBlockWidget } from './mathWidgets.ts'
 import { redrawPreview, reveal } from './reveal.ts'
+import { TableWidget, type TableRow } from './tableWidget.ts'
 
-/** Math or a diagram that takes whole lines. */
+/** Something that takes whole lines and is drawn in one piece. */
 interface RenderedBlock {
   from: number
   to: number
-  kind: 'math' | 'diagram'
+  kind: 'math' | 'diagram' | 'table' | 'html'
   source: string
   /** The last source of this diagram that could be drawn, to show while the current one cannot. */
   good: string | null
+  /** The rows of a table. */
+  rows: readonly TableRow[]
 }
 
 interface Blocks {
@@ -53,30 +59,41 @@ export const renderedBlocks = StateField.define<Blocks>({
 
 /** The nearest block with hidden source that a cursor moving from `start` to `end` meets, or null. */
 export function blockBetween(state: EditorState, start: number, end: number): { from: number; to: number } | null {
-  const met = [...state.field(renderedBlocks).hidden.values()].filter((block) =>
+  const met = [...(state.field(renderedBlocks, false)?.hidden.values() ?? [])].filter((block) =>
     end > start ? block.from > start && block.from <= end : block.to < start && block.to >= end,
   )
   return (end > start ? met[0] : met.at(-1)) ?? null
 }
 
-const CONTAINERS = new Set(['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem', 'Task'])
+/** Blocks that hold other blocks. */
+export const CONTAINERS = new Set(['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem', 'Task'])
+
+/** The parts of a block that hold its text. */
+const SOURCES: Record<string, string> = { BlockMath: 'MathText', FencedCode: 'CodeText', HTMLBlock: '' }
 
 function findBlocks(state: EditorState, before: readonly RenderedBlock[], changes: ChangeDesc | null): RenderedBlock[] {
   const tree = syntaxTree(state)
   const old = new Map<number, RenderedBlock>()
   for (const block of before) old.set(changes ? changes.mapPos(block.from, 1) : block.from, block)
 
+  const settings = frontMatterEnd(state.doc)
   const found: RenderedBlock[] = []
   tree.iterate({
     enter(ref) {
       if (CONTAINERS.has(ref.name)) return undefined
-      const kind = ref.name === 'BlockMath' || ref.name === 'FencedCode' ? blockKind(state, ref.node) : null
+      if (ref.from < settings) return false
+      if (ref.name === 'Table') {
+        const rows = tableRows(state, ref.node)
+        if (rows) found.push({ from: ref.from, to: ref.to, kind: 'table', source: '', good: null, rows })
+        return false
+      }
+      const kind = ref.name in SOURCES ? blockKind(state, ref.node) : null
       if (kind) {
         const source = blockSource(state, ref.node)
         if (source.trim() !== '') {
           const previous = old.get(ref.from)
           const good = kind === 'diagram' && previous?.kind === kind ? lastGood(previous) : null
-          found.push({ from: ref.from, to: ref.to, kind, source, good })
+          found.push({ from: ref.from, to: ref.to, kind, source, good, rows: [] })
         }
       }
       return false
@@ -100,6 +117,7 @@ function lastGood(block: RenderedBlock): string | null {
 
 /** What a closed block shows, or null if it stays as text. */
 function blockKind(state: EditorState, node: SyntaxNode): RenderedBlock['kind'] | null {
+  if (node.name === 'HTMLBlock') return canShow(blockSource(state, node)) ? 'html' : null
   if (node.name === 'BlockMath') return node.getChildren('MathMark').length === 2 ? 'math' : null
   const language = node.getChild('CodeInfo')
   if (!language || node.getChildren('CodeMark').length < 2) return null
@@ -110,10 +128,19 @@ function blockKind(state: EditorState, node: SyntaxNode): RenderedBlock['kind'] 
 
 /** The text of a block without its marks, quote markers and list indentation. */
 function blockSource(state: EditorState, node: SyntaxNode): string {
+  const parts = SOURCES[node.name]
+  // HTML has no parts, and the spaces and quote markers at the start of its lines are taken out here.
+  if (!parts) return state.sliceDoc(node.from, node.to).replace(/\n[ \t]*(>[ \t]?)+/g, '\n')
   return node
-    .getChildren(node.name === 'BlockMath' ? 'MathText' : 'CodeText')
+    .getChildren(parts)
     .map((part) => state.sliceDoc(part.from, part.to))
     .join('')
+}
+
+function tableRows(state: EditorState, table: SyntaxNode): TableRow[] | null {
+  const parts = tableParts(table)
+  if (!parts) return null
+  return [parts.header, parts.delimiter, ...parts.rows].map((row) => ({ text: state.sliceDoc(row.from, row.to), at: row.from - table.from }))
 }
 
 function decorate(state: EditorState, all: readonly RenderedBlock[]): Blocks {
@@ -123,13 +150,21 @@ function decorate(state: EditorState, all: readonly RenderedBlock[]): Blocks {
   const hidden = new Map<number, RenderedBlock>()
   const ranges: Range<Decoration>[] = []
   for (const block of all) {
-    const widget = block.kind === 'math' ? new MathBlockWidget(block.source) : new DiagramWidget(block.source, block.good, imageUrl, dark)
+    const widget =
+      block.kind === 'math'
+        ? new MathBlockWidget(block.source)
+        : block.kind === 'diagram'
+          ? new DiagramWidget(block.source, block.good, imageUrl, dark)
+          : block.kind === 'html'
+            ? new HtmlWidget(block.source, imageUrl, 'block')
+            : new TableWidget(block.rows, imageUrl)
     if (!ends.some((end) => end >= block.from && end <= block.to)) {
       hidden.set(block.from, block)
       ranges.push(Decoration.replace({ widget }).range(block.from, block.to))
       continue
     }
-    // While its source is edited, the result shows below it.
+    // While its source is edited, the result shows below it. A table can be read in its source.
+    if (widget instanceof TableWidget) continue
     const { quoteDepth, listDepth } = lineInfo(state, state.doc.lineAt(block.from))
     ranges.push(Decoration.widget({ widget: widget.below(quoteDepth, listDepth), block: true, side: 1 }).range(block.to))
   }

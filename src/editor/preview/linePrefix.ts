@@ -1,6 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Line } from '@codemirror/state'
 import type { SyntaxNode } from '@lezer/common'
+import { frontMatterEnd } from '../frontMatter.ts'
 
 /**
  * The Markdown markers at the start of a line (`> `, `- `, `1. `, `- [ ] `, `## `) and the
@@ -26,6 +27,10 @@ export interface LineInfo {
 }
 
 export function lineInfo(state: EditorState, line: Line): LineInfo {
+  if (line.from < frontMatterEnd(state.doc)) {
+    const prefix = { from: line.from, to: line.from, open: false, item: null, task: null, heading: null }
+    return { prefix, quoteDepth: 0, listDepth: 0, headingLevel: 0 }
+  }
   const marks = new Map<number, SyntaxNode>()
   const items: SyntaxNode[] = []
   let quoteDepth = 0
@@ -89,6 +94,12 @@ export function contentColumn(state: EditorState, item: SyntaxNode): number {
   const mark = item.getChild('ListMark')
   const after = (mark?.to ?? item.from) - line.from
   return after + markerGap(line.text, after)
+}
+
+/** What a new line below this one starts with to stay in the same quotes and list item. */
+export function nextLineStart(state: EditorState, line: Line): string {
+  const { prefix } = lineInfo(state, line)
+  return state.sliceDoc(line.from, prefix.heading?.from ?? prefix.to).replace(/[^\s>]/g, ' ')
 }
 
 /** Whether a position is inside the hidden part, so that the markers must show. */

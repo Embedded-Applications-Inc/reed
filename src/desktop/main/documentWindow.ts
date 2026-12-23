@@ -65,7 +65,7 @@ export class DocumentWindow {
       minWidth: 360,
       minHeight: 240,
       show: false,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1f1c' : '#ffffff',
+      backgroundColor: pageColour(),
       webPreferences: {
         preload: join(import.meta.dirname, '../preload/index.cjs'),
         contextIsolation: true,
@@ -141,6 +141,11 @@ export class DocumentWindow {
       exactBytes: null,
       recovered: true,
     })
+  }
+
+  /** The colour behind the page, seen while the window is being resized. */
+  updateBackground(): void {
+    this.window.setBackgroundColor(pageColour())
   }
 
   focus(): void {
@@ -339,6 +344,11 @@ export class DocumentWindow {
   get #placementFile(): string {
     return join(this.#services.dataFolder, 'window.json')
   }
+}
+
+/** The same as `--page` in the page's style sheet. */
+function pageColour(): string {
+  return nativeTheme.shouldUseDarkColors ? '#1e1f1c' : '#ffffff'
 }
 
 function isComplete(bounds: Partial<Rectangle>): bounds is Rectangle {

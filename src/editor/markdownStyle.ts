@@ -4,6 +4,7 @@ import { tags } from '@lezer/highlight'
 /** Colours come from the page's CSS variables, so they follow the light or dark theme. */
 export const markdownStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
+  { tag: tags.heading, class: 'reed-heading-source' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
   { tag: [tags.processingInstruction, tags.contentSeparator], color: 'var(--quiet)' },

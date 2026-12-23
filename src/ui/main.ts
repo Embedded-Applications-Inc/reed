@@ -1,8 +1,10 @@
 import 'katex/dist/katex.min.css'
 import { createEditor } from '../editor/editor.ts'
 import { imageUrl } from '../shared/images.ts'
-import type { FileHost, LoadedDocument, SaveResult } from '../shared/fileHost.ts'
+import type { FileHost, HostCommand, LoadedDocument, SaveResult } from '../shared/fileHost.ts'
 import type { TextFormat } from '../shared/textFormat.ts'
+import { countWords } from '../shared/wordCount.ts'
+import { OutlinePanel } from './outlinePanel.ts'
 
 declare global {
   interface Window {
@@ -11,6 +13,8 @@ declare global {
 }
 
 const RECOVERY_DELAY = 1000
+/** How long the outline and word count wait for a pause in typing. */
+const DETAILS_DELAY = 200
 const LINE_ENDING_NAMES = { lf: 'LF', crlf: 'CRLF', cr: 'CR' }
 
 const host = window.reedHost
@@ -23,10 +27,13 @@ const notice = element('notice')
 const noticeText = element('notice-text')
 const saveState = element('save-state')
 const lineEnding = element('line-ending')
+const words = element('words')
+const sourceView = element('source-view')
 
 let dirty = false
 let imageBase = ''
 let recoveryTimer: number | undefined
+let detailsTimer: number | undefined
 
 const editor = createEditor({
   parent: element('editor'),
@@ -34,9 +41,33 @@ const editor = createEditor({
     setDirty(nowDirty)
     scheduleRecoveryCopy()
   },
+  onUpdate: scheduleDetails,
   onOpenLink: (target) => host.openLink(target),
   imageUrl: (source) => imageUrl(imageBase, source),
 })
+
+const outline = new OutlinePanel(element('outline'), (item) => {
+  // On a narrow page the outline covers the text.
+  if (matchMedia('(max-width: 700px)').matches) outline.toggle()
+  editor.goTo(item.position)
+})
+
+function scheduleDetails(): void {
+  clearTimeout(detailsTimer)
+  detailsTimer = window.setTimeout(showDetails, DETAILS_DELAY)
+}
+
+function showDetails(): void {
+  sourceView.hidden = !editor.isSourceView()
+  const all = countWords(editor.text())
+  const selected = editor.selectedText()
+  const total = `${all.toLocaleString()} ${all === 1 ? 'word' : 'words'}`
+  words.textContent = selected === '' ? total : `${countWords(selected).toLocaleString()} of ${total}`
+  if (outline.isOpen) {
+    const { items, current } = editor.outline()
+    outline.show(items, current)
+  }
+}
 
 function setDirty(nowDirty: boolean): void {
   if (nowDirty !== dirty) host.setDirty(nowDirty)
@@ -103,7 +134,8 @@ async function save(chooseName: boolean): Promise<SaveResult> {
 }
 
 host.onDocument(showDocument)
-host.onCommand((command) => {
+
+function run(command: HostCommand): void {
   switch (command) {
     case 'save':
       return void save(false)
@@ -113,10 +145,32 @@ host.onCommand((command) => {
       return void save(false).then((result) => {
         if (result.status === 'saved') host.close()
       })
+    case 'outline':
+      outline.toggle()
+      return showDetails()
     default:
       return editor.run(command)
   }
-})
+}
+host.onCommand(run)
+
+/** Keys that work wherever the cursor is, also in the search field and the outline. */
+function commandFor(event: KeyboardEvent): HostCommand | null {
+  if (event.key === 'F3') return event.shiftKey ? 'findPrevious' : 'findNext'
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null
+  if (event.key === '/') return 'sourceView'
+  const key = event.key.toLowerCase()
+  if (event.shiftKey) return key === 'o' ? 'outline' : null
+  return key === 'f' ? 'find' : key === 'h' ? 'replace' : null
+}
+// Before the editor, which has other uses for some of them.
+window.addEventListener('keydown', (event) => {
+  const command = commandFor(event)
+  if (!command) return
+  event.preventDefault()
+  event.stopPropagation()
+  run(command)
+}, true)
 element('notice-close').addEventListener('click', () => {
   showNotice(null)
   editor.focus()

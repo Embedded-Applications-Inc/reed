@@ -8,6 +8,7 @@
   --selection: light-dark(#cfe5d3, #3b5341);
   --notice: light-dark(#fdf3d3, #443b1c);
   --problem: light-dark(#b3372b, #f0958a);
+  --match: light-dark(rgb(240 200 60 / 40%), rgb(230 190 70 / 28%));
   /* See-through, because the selection is drawn behind the text. */
   --panel: light-dark(rgb(60 90 70 / 7%), rgb(200 225 205 / 8%));
   --code-keyword: light-dark(#8b3a8f, #d9a0dc);
@@ -60,22 +61,164 @@ body {
   font: inherit;
 }
 
-#editor {
+#workspace {
+  position: relative;
+  display: flex;
   flex: 1;
   min-height: 0;
 }
 
+#editor {
+  flex: 1;
+  min-width: 0;
+}
+
+#outline {
+  flex: none;
+  width: 250px;
+  overflow-y: auto;
+  padding: 24px 8px;
+  border-right: 1px solid var(--line);
+  background: var(--page);
+}
+
+#outline ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#outline p {
+  margin: 4px 10px;
+  color: var(--quiet);
+}
+
+#outline button {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  padding: 4px 10px 4px calc(10px + var(--depth) * 14px);
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#outline button:hover {
+  background: var(--panel);
+}
+
+#outline button[aria-current] {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+}
+
+:is(#outline, .reed-search, #notice) :is(button, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+@media (max-width: 700px) {
+  #outline {
+    position: absolute;
+    z-index: 10;
+    inset: 0 auto 0 0;
+    max-width: 85%;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 20%);
+  }
+}
+
 #status {
   display: flex;
-  justify-content: space-between;
+  gap: 18px;
   min-height: 26px;
   padding: 4px 16px;
   border-top: 1px solid var(--line);
   color: var(--quiet);
 }
 
+#save-state {
+  flex: 1;
+}
+
 .cm-editor {
   height: 100%;
+}
+
+/* Find and replace */
+
+.cm-editor .cm-panels {
+  border: 0;
+  background: var(--page);
+  color: var(--text);
+}
+
+.reed-search {
+  display: grid;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.reed-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.reed-search input {
+  flex: 0 1 300px;
+  min-width: 120px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+}
+
+.reed-search .reed-search-none {
+  border-color: var(--problem);
+}
+
+.reed-search button {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.reed-search button:hover {
+  background: var(--panel);
+}
+
+.reed-search button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.reed-search-count {
+  min-width: 90px;
+  padding: 0 4px;
+  color: var(--quiet);
+}
+
+.cm-editor .cm-searchMatch {
+  border-radius: 2px;
+  background: var(--match);
+}
+
+.cm-editor .cm-searchMatch-selected {
+  outline: 2px solid var(--accent);
 }
 
 .cm-editor.cm-focused {
@@ -206,6 +349,113 @@ body {
 .reed-language {
   color: var(--quiet);
   font-size: 0.9em;
+}
+
+/* The Markdown itself */
+.cm-editor.reed-source .cm-line {
+  font: 0.92em/1.7 var(--mono);
+}
+
+.reed-source .reed-heading-source {
+  font-weight: 700;
+}
+
+/* Tables and HTML */
+.cm-editor .reed-table-view,
+.cm-editor .reed-html {
+  text-align: start;
+}
+
+/* Words stay whole. A table that is too wide scrolls sideways. */
+.reed-block table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+
+.reed-block :is(th, td) {
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+}
+
+.reed-block th {
+  background: var(--panel);
+  font-weight: 650;
+}
+
+.reed-table-view {
+  cursor: text;
+}
+
+.reed-table-view th {
+  text-align: start;
+}
+
+.reed-html img {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.reed-html.reed-block {
+  white-space: normal;
+}
+
+.reed-html.reed-block > :first-child {
+  margin-top: 0;
+}
+
+.reed-html.reed-block > :last-child {
+  margin-bottom: 0;
+}
+
+.reed-html :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.3;
+}
+
+.reed-html hr {
+  border: 0;
+  border-top: 2px solid var(--line);
+}
+
+.reed-html blockquote {
+  margin-inline: 0;
+  padding-left: 17px;
+  border-left: 3px solid var(--line);
+}
+
+.reed-html :is(code, pre) {
+  background: var(--panel);
+  font: 0.88em var(--mono);
+}
+
+.reed-html pre {
+  overflow-x: auto;
+  padding: 8px 14px;
+}
+
+.reed-html summary {
+  cursor: pointer;
+}
+
+.cm-editor kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--panel);
+  font: 0.85em var(--mono);
+}
+
+.cm-editor mark {
+  border-radius: 2px;
+  background: var(--match);
+  color: inherit;
+}
+
+/* Small letters above or below the line must not push the lines apart. */
+.cm-editor :is(sub, sup) {
+  line-height: 0;
 }
 
 /* Formulas and diagrams on lines of their own. */

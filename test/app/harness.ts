@@ -50,7 +50,7 @@ export class Reed {
   }
 
   async start(...files: string[]): Promise<Page> {
-    this.app = await _electron.launch({ executablePath, args: [root, ...files], env: this.environment })
+    this.app = await _electron.launch({ executablePath, args: [root, ...files], env: this.environment, colorScheme: null })
     this.#pid = await this.app.evaluate(() => process.pid)
     await this.app.evaluate(({ dialog }) => {
       const log: DialogLog = { answers: [], savePath: null, asked: [] }

@@ -67,6 +67,34 @@ export class RecentFiles {
   }
 }
 
+export const THEMES = ['system', 'light', 'dark'] as const
+export type Theme = (typeof THEMES)[number]
+
+/** Choices that hold for every window. */
+export class Settings {
+  readonly #file: string
+  #theme: Theme
+
+  constructor(folder: string) {
+    this.#file = join(folder, 'settings.json')
+    const saved = readJson(this.#file) as { theme?: unknown } | null | undefined
+    this.#theme = THEMES.find((theme) => theme === saved?.theme) ?? 'system'
+  }
+
+  get theme(): Theme {
+    return this.#theme
+  }
+
+  set theme(theme: Theme) {
+    this.#theme = theme
+    try {
+      writeJson(this.#file, { theme })
+    } catch (error) {
+      console.error('Could not save the settings', error)
+    }
+  }
+}
+
 export interface RecoveryCopy {
   id: string
   /** Null for a document that was never saved. */

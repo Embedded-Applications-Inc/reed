@@ -1,19 +1,21 @@
 import { basename, dirname } from 'node:path'
 import { app, Menu, type BaseWindow, type MenuItemConstructorOptions } from 'electron'
 import type { HostCommand } from '../../shared/fileHost.ts'
+import { THEMES, type Theme } from './store.ts'
 
 export interface MenuActions {
   newWindow(): void
   open(from: BaseWindow | undefined): void
   openRecent(path: string, from: BaseWindow | undefined): void
   clearRecent(): void
+  setTheme(theme: Theme): void
   command(command: HostCommand, window: BaseWindow | undefined): void
 }
 
-export function buildMenu(actions: MenuActions, recent: readonly string[]): Menu {
+export function buildMenu(actions: MenuActions, recent: readonly string[], theme: Theme): Menu {
   const mac = process.platform === 'darwin'
   const separator: MenuItemConstructorOptions = { type: 'separator' }
-  // The editor handles these keys itself, so the menu only shows them.
+  // The page handles these keys itself, so the menu only shows them.
   const shownOnly = { registerAccelerator: false }
 
   const command = (name: HostCommand) => (_item: unknown, window: BaseWindow | undefined) => actions.command(name, window)
@@ -63,6 +65,11 @@ export function buildMenu(actions: MenuActions, recent: readonly string[]): Menu
         { role: 'paste' },
         separator,
         { role: 'selectAll' },
+        separator,
+        { id: 'find', label: '&Find…', accelerator: 'CmdOrCtrl+F', ...shownOnly, click: command('find') },
+        { id: 'replace', label: 'R&eplace…', accelerator: 'CmdOrCtrl+H', ...shownOnly, click: command('replace') },
+        { id: 'findNext', label: 'Find &Next', accelerator: 'F3', ...shownOnly, click: command('findNext') },
+        { id: 'findPrevious', label: 'Find Pre&vious', accelerator: 'Shift+F3', ...shownOnly, click: command('findPrevious') },
       ],
     },
     {
@@ -81,11 +88,28 @@ export function buildMenu(actions: MenuActions, recent: readonly string[]): Menu
           ...shownOnly,
           click: command(`heading${level}`),
         })),
+        separator,
+        { id: 'insertTable', label: 'Insert &Table', accelerator: 'CmdOrCtrl+T', ...shownOnly, click: command('insertTable') },
+        { id: 'tidyTable', label: 'Tid&y Table', click: command('tidyTable') },
       ],
     },
     {
       label: '&View',
       submenu: [
+        { id: 'outline', label: '&Outline', accelerator: 'CmdOrCtrl+Shift+O', ...shownOnly, click: command('outline') },
+        { id: 'sourceView', label: '&Source View', accelerator: 'CmdOrCtrl+/', ...shownOnly, click: command('sourceView') },
+        separator,
+        {
+          label: '&Theme',
+          submenu: THEMES.map((name) => ({
+            id: `theme-${name}`,
+            label: { system: '&Same as System', light: '&Light', dark: '&Dark' }[name],
+            type: 'radio' as const,
+            checked: name === theme,
+            click: () => actions.setTheme(name),
+          })),
+        },
+        separator,
         { role: 'resetZoom' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },

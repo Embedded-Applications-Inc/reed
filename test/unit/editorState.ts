@@ -44,9 +44,9 @@ export function rendered(marked: string): string {
   all.forEach(({ from, to, spec }) => {
     const widget = spec.widget as Record<string, unknown> | undefined
     if (from === to && !widget) return
-    if (spec.class || from < position) return
+    if (spec.class || spec.tagName || from < position) return
     shown += doc.slice(position, from)
-    if (widget) shown += `{${String(widget['label'] ?? widget['checked'] ?? widget['language'] ?? widget['source'] ?? 'rule')}}`
+    if (widget) shown += `{${String(widget['label'] ?? widget['checked'] ?? widget['language'] ?? widget['source'] ?? (widget['rows'] ? 'table' : 'rule'))}}`
     position = to
   })
   return shown + doc.slice(position)

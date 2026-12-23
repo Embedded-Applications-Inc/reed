@@ -35,8 +35,7 @@ describe('what is hidden', () => {
     ['brackets that are not links', '[note] and a[0] and [ ]'],
     ['half-typed markers', '#\n\n#tag\n\n-\n\n**open'],
     ['link definitions', '[a]: https://b.c'],
-    ['tables', '¦ a ¦ b ¦\n¦---¦---¦\n¦ 1 ¦ 2 ¦'],
-    ['HTML', '<div>\n**x**\n</div>'],
+    ['HTML that may not be shown', '<div>\n<script>x</script>\n</div>'],
   ])('leaves %s alone', (_name, source) => {
     expect(plain(source)).toBe(source.replaceAll('¦', '|'))
   })
