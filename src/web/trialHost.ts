@@ -25,6 +25,13 @@ Try typing here. Tap into **bold words**, *slanted ones* and \`code\` to see the
 const answer = 6 * 7
 \`\`\`
 
+Tap this formula, $\\frac{a}{b}$, and the diagram:
+
+\`\`\`mermaid
+flowchart LR
+  Tap --> Edit --> Done
+\`\`\`
+
 A [link](https://example.com) and a line to finish on.
 `
 

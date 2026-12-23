@@ -43,7 +43,7 @@ export function lineInfo(state: EditorState, line: Line): LineInfo {
       else if (name.startsWith('ATXHeading') || name.startsWith('SetextHeading')) headingLevel = Number(name.at(-1))
       else if (name === 'HeaderMark' && ref.node.parent?.name.startsWith('ATX') && ref.from === ref.node.parent.from) {
         marks.set(ref.from, ref.node)
-      } else if (name === 'FencedCode' || name === 'CodeBlock' || name === 'HTMLBlock') return containsMark(ref.node)
+      } else if (name === 'FencedCode' || name === 'CodeBlock' || name === 'HTMLBlock' || name === 'BlockMath') return containsMark(ref.node)
       return undefined
     },
   })

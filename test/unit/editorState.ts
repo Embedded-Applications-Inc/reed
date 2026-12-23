@@ -1,7 +1,10 @@
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state'
+import type { Decoration } from '@codemirror/view'
 import { reedMarkdown } from '../../src/editor/language.ts'
+import { renderedBlocks } from '../../src/editor/preview/blocks.ts'
 import { previewDecorations } from '../../src/editor/preview/decorations.ts'
+import { redrawPreview, reveal } from '../../src/editor/preview/reveal.ts'
 
 /** A document in which `|` is the cursor, or two of them the selection. A real `|` is written `¦`. */
 export function editorState(marked: string): EditorState {
@@ -9,9 +12,10 @@ export function editorState(marked: string): EditorState {
   const doc = parts.join('')
   const anchor = parts.length > 1 ? parts[0]!.length : 0
   const head = parts.length > 2 ? anchor + parts[1]!.length : anchor
-  const state = EditorState.create({ doc, selection: EditorSelection.single(anchor, head), extensions: reedMarkdown })
+  const state = EditorState.create({ doc, selection: EditorSelection.single(anchor, head), extensions: [reedMarkdown, reveal, renderedBlocks] })
   ensureSyntaxTree(state, doc.length, 5000)
-  return state
+  // The blocks are found again from the finished tree.
+  return state.update({ effects: redrawPreview.of(null) }).state
 }
 
 /** What a command makes of a marked document, marked the same way. Null if the command does nothing. */
@@ -32,7 +36,12 @@ export function rendered(marked: string): string {
   const doc = state.doc.toString()
   let shown = ''
   let position = 0
-  decorations.between(0, doc.length, (from, to, { spec }) => {
+  const all: { from: number; to: number; spec: Record<string, unknown> }[] = []
+  const collect = (from: number, to: number, { spec }: Decoration): void => void all.push({ from, to, spec })
+  decorations.between(0, doc.length, collect)
+  state.field(renderedBlocks).decorations.between(0, doc.length, collect)
+  all.sort((a, b) => a.from - b.from)
+  all.forEach(({ from, to, spec }) => {
     const widget = spec.widget as Record<string, unknown> | undefined
     if (from === to && !widget) return
     if (spec.class || from < position) return

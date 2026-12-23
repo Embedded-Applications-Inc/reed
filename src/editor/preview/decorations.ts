@@ -2,8 +2,10 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, type DecorationSet } from '@codemirror/view'
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
+import { renderedBlocks } from './blocks.ts'
 import { lineInfo, touchesPrefix, type LineInfo } from './linePrefix.ts'
 import { linkTarget } from './links.ts'
+import { InlineMathWidget } from './mathWidgets.ts'
 import { BulletWidget, ImageWidget, LanguageWidget, RuleWidget, TaskWidget } from './widgets.ts'
 
 export interface PreviewOptions {
@@ -17,7 +19,8 @@ const quiet = Decoration.mark({ class: 'reed-quiet' })
 const BULLETS = ['•', '◦', '▪']
 
 /**
- * How the visible part of a document looks. The text itself never changes.
+ * How the visible part of a document looks. The text itself never changes. Formulas and diagrams
+ * that take whole lines are drawn in blocks.ts.
  *
  * Markers are hidden unless one of `ends` (the two ends of each selection) touches the element
  * they belong to. Markers at the start of a line show only when the cursor moves into them.
@@ -41,6 +44,7 @@ export function previewDecorations(
     if (to > from && state.doc.lineAt(from).to >= to) found.push(decoration.range(from, to))
   }
 
+  const { hidden: replaced } = state.field(renderedBlocks)
   const seen = new Set<number>()
   for (const range of visible) {
     const first = state.doc.lineAt(range.from)
@@ -100,17 +104,26 @@ export function previewDecorations(
           else found.push(Decoration.widget({ widget, side: 1 }).range(to))
           return false
         }
+        case 'InlineMath': {
+          const [open, close] = ref.node.getChildren('MathMark')
+          if (!open || !close) return false
+          if (touched(from, to)) found.push(code.range(from, to))
+          else hide(from, to, Decoration.replace({ widget: new InlineMathWidget(state.sliceDoc(open.to, close.from), open.to - open.from === 2) }))
+          return false
+        }
         case 'HorizontalRule':
           if (!touched(from, to)) hide(from, to, Decoration.replace({ widget: new RuleWidget() }))
           return false
         case 'FencedCode':
-        case 'CodeBlock': {
+        case 'CodeBlock':
+        case 'BlockMath': {
+          if (replaced.has(from)) return false
           const lines = inside(ref)
           for (let number = lines.from; number <= lines.to; number++) addClass(state.doc.line(number).from, 'reed-code')
           if (name === 'CodeBlock') return false
           if (state.doc.lineAt(from).from >= first.from) addClass(state.doc.lineAt(from).from, 'reed-code-first')
           if (state.doc.lineAt(to).to <= last.to) addClass(state.doc.lineAt(to).from, 'reed-code-last')
-          if (!touched(from, to)) hideFences(state, ref.node, hide)
+          if (name === 'FencedCode' && !touched(from, to)) hideFences(state, ref.node, hide)
           return false
         }
         case 'HTMLBlock':

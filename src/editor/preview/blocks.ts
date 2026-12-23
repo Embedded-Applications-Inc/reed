@@ -1,0 +1,137 @@
+import { syntaxTree } from '@codemirror/language'
+import { Facet, StateField, type ChangeDesc, type EditorState, type Range } from '@codemirror/state'
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view'
+import type { SyntaxNode, Tree } from '@lezer/common'
+import { DiagramWidget } from './diagramWidget.ts'
+import { hasPicture } from './diagrams.ts'
+import { lineInfo } from './linePrefix.ts'
+import { MathBlockWidget } from './mathWidgets.ts'
+import { redrawPreview, reveal } from './reveal.ts'
+
+/** Math or a diagram that takes whole lines. */
+interface RenderedBlock {
+  from: number
+  to: number
+  kind: 'math' | 'diagram'
+  source: string
+  /** The last source of this diagram that could be drawn, to show while the current one cannot. */
+  good: string | null
+}
+
+interface Blocks {
+  tree: Tree
+  ends: readonly number[]
+  all: readonly RenderedBlock[]
+  /** The blocks whose source is hidden, by where they start. */
+  hidden: ReadonlyMap<number, RenderedBlock>
+  decorations: DecorationSet
+}
+
+/** Diagrams have their colours built in, so they are drawn again when this changes. Absent outside a page. */
+export const darkTheme = globalThis.matchMedia?.('(prefers-color-scheme: dark)')
+
+/** Turns an image's address into one the page may load, or null if it may not. */
+type ImageUrl = (source: string) => string | null
+
+export const blockImages = Facet.define<ImageUrl, ImageUrl>({ combine: (values) => values[0] ?? (() => null) })
+
+/*
+ * Kept for the whole document and not only its visible part, because the editor must know about
+ * anything that replaces line breaks before it can work out what is visible.
+ */
+export const renderedBlocks = StateField.define<Blocks>({
+  create: (state) => decorate(state, findBlocks(state, [], null)),
+  update(value, transaction) {
+    const { state } = transaction
+    const redraw = transaction.effects.some((effect) => effect.is(redrawPreview))
+    const parsed = syntaxTree(state) !== value.tree
+    if (!parsed && !redraw && state.field(reveal).ends === value.ends) return value
+    return decorate(state, parsed ? findBlocks(state, value.all, transaction.changes) : value.all)
+  },
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
+})
+
+/** The nearest block with hidden source that a cursor moving from `start` to `end` meets, or null. */
+export function blockBetween(state: EditorState, start: number, end: number): { from: number; to: number } | null {
+  const met = [...state.field(renderedBlocks).hidden.values()].filter((block) =>
+    end > start ? block.from > start && block.from <= end : block.to < start && block.to >= end,
+  )
+  return (end > start ? met[0] : met.at(-1)) ?? null
+}
+
+const CONTAINERS = new Set(['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem', 'Task'])
+
+function findBlocks(state: EditorState, before: readonly RenderedBlock[], changes: ChangeDesc | null): RenderedBlock[] {
+  const tree = syntaxTree(state)
+  const old = new Map<number, RenderedBlock>()
+  for (const block of before) old.set(changes ? changes.mapPos(block.from, 1) : block.from, block)
+
+  const found: RenderedBlock[] = []
+  tree.iterate({
+    enter(ref) {
+      if (CONTAINERS.has(ref.name)) return undefined
+      const kind = ref.name === 'BlockMath' || ref.name === 'FencedCode' ? blockKind(state, ref.node) : null
+      if (kind) {
+        const source = blockSource(state, ref.node)
+        if (source.trim() !== '') {
+          const previous = old.get(ref.from)
+          const good = kind === 'diagram' && previous?.kind === kind ? lastGood(previous) : null
+          found.push({ from: ref.from, to: ref.to, kind, source, good })
+        }
+      }
+      return false
+    },
+  })
+
+  // The end of a long document may not be parsed yet. Keep what was there, so it does not flicker.
+  if (changes && tree.length < state.doc.length) {
+    for (const block of before) {
+      const from = changes.mapPos(block.from, 1)
+      const to = changes.mapPos(block.to, -1)
+      if (from >= tree.length && to > from) found.push({ ...block, from, to })
+    }
+  }
+  return found
+}
+
+function lastGood(block: RenderedBlock): string | null {
+  return hasPicture(block.source) ? block.source : block.good
+}
+
+/** What a closed block shows, or null if it stays as text. */
+function blockKind(state: EditorState, node: SyntaxNode): RenderedBlock['kind'] | null {
+  if (node.name === 'BlockMath') return node.getChildren('MathMark').length === 2 ? 'math' : null
+  const language = node.getChild('CodeInfo')
+  if (!language || node.getChildren('CodeMark').length < 2) return null
+  const name = state.sliceDoc(language.from, language.to).split(/[\s{]/)[0]?.toLowerCase()
+  if (name === 'mermaid') return 'diagram'
+  return name === 'math' ? 'math' : null
+}
+
+/** The text of a block without its marks, quote markers and list indentation. */
+function blockSource(state: EditorState, node: SyntaxNode): string {
+  return node
+    .getChildren(node.name === 'BlockMath' ? 'MathText' : 'CodeText')
+    .map((part) => state.sliceDoc(part.from, part.to))
+    .join('')
+}
+
+function decorate(state: EditorState, all: readonly RenderedBlock[]): Blocks {
+  const { ends } = state.field(reveal)
+  const imageUrl = state.facet(blockImages)
+  const dark = darkTheme?.matches ?? false
+  const hidden = new Map<number, RenderedBlock>()
+  const ranges: Range<Decoration>[] = []
+  for (const block of all) {
+    const widget = block.kind === 'math' ? new MathBlockWidget(block.source) : new DiagramWidget(block.source, block.good, imageUrl, dark)
+    if (!ends.some((end) => end >= block.from && end <= block.to)) {
+      hidden.set(block.from, block)
+      ranges.push(Decoration.replace({ widget }).range(block.from, block.to))
+      continue
+    }
+    // While its source is edited, the result shows below it.
+    const { quoteDepth, listDepth } = lineInfo(state, state.doc.lineAt(block.from))
+    ranges.push(Decoration.widget({ widget: widget.below(quoteDepth, listDepth), block: true, side: 1 }).range(block.to))
+  }
+  return { tree: syntaxTree(state), ends, all, hidden, decorations: Decoration.set(ranges) }
+}

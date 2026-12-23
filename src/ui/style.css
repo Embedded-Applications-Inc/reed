@@ -208,6 +208,61 @@ body {
   font-size: 0.9em;
 }
 
+/* Formulas and diagrams on lines of their own. */
+.reed-block {
+  display: inline-block;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 0;
+  text-align: center;
+  vertical-align: bottom;
+  cursor: default;
+}
+
+/* Under the source while it is edited. */
+.reed-below {
+  --indent: calc(var(--reed-quote, 0) * 20px + var(--reed-list, 0) * 28px);
+  display: block;
+  padding: 10px var(--side) 10px calc(var(--side) + var(--indent));
+}
+
+.reed-block .katex-display {
+  margin: 0;
+}
+
+/* Upright bars and roots may reach a little outside the line. */
+.reed-block .katex-display > .katex {
+  padding: 2px 0;
+}
+
+.reed-diagram {
+  --mermaid-background: var(--page);
+}
+
+.reed-diagram svg {
+  display: block;
+  height: auto;
+  margin: 0 auto;
+}
+
+.reed-diagram [data-link] {
+  cursor: pointer;
+}
+
+.reed-outdated {
+  opacity: 0.45;
+}
+
+.reed-problem {
+  color: var(--problem);
+  overflow-wrap: anywhere;
+}
+
+.reed-math.reed-problem {
+  font: 0.88em var(--mono);
+}
+
 .reed-raw,
 .reed-table {
   font: 0.88em/1.75 var(--mono);

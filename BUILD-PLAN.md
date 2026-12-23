@@ -22,9 +22,7 @@ I tried the editor and math libraries in a scratch folder before writing this:
 - **Tables, task boxes and Mermaid blocks** are already recognised by the parser.
 - **Bad math is safe.** KaTeX returns an error marker instead of failing.
 - **Large files are workable.** A 0.85 MB document parsed in 0.44 seconds, and the editor can parse in the background.
-- **Mermaid is 2.7 MB** as a single file, so it loads only when needed.
-
-Not tried yet: drawing a Mermaid diagram.
+- **Mermaid is 2.7 MB** as a single file, so it loads only when needed, one kind of diagram at a time.
 
 ## Step 1: shell and files
 
@@ -74,14 +72,22 @@ Still to do by hand before step 3:
 
 ## Step 3: math and Mermaid
 
-- [ ] Add the math rules above to the parser
-- [ ] Render inline and block math with KaTeX, with its fonts bundled so it works offline
-- [ ] Load Mermaid the first time a diagram appears
-- [ ] Redraw a diagram after a short pause in typing, and reuse unchanged ones
-- [ ] Keep the last good diagram, with the error under it, while the source is invalid
-- [ ] Follow the light or dark theme
+- [x] Add the math rules above to the parser
+- [x] Render inline and block math with KaTeX, with its fonts bundled so it works offline
+- [x] Load Mermaid the first time a diagram appears
+- [x] Redraw a diagram after a short pause in typing, and reuse unchanged ones
+- [x] Keep the last good diagram, with the error under it, while the source is invalid
+- [x] Follow the light or dark theme
 
 **Check:** a sample document with every kind of math and the common diagram types, plus broken examples of each.
+
+**Built 23 December 2026.** `test/samples/math-and-diagrams.md` is the sample document. What was settled on the way:
+
+- Block math has `$$` at the start and end of lines. If it is not closed on its first line, the next line must have text. Otherwise typing `$$` would briefly turn everything below it into math.
+- `Enter` after an opening `$$` or code fence adds the closing one.
+- A `math` code block works as well, as on GitHub.
+- Mermaid is version 13. Its automatic theme keeps some light boxes on a dark page (seen in 13.0.0), so Reed draws a diagram for the theme in use and again when the theme changes.
+- Mermaid 13 does not draw math or HTML inside diagram labels without add-ons. `<br>` works.
 
 ## Step 4: tables and everyday features
 

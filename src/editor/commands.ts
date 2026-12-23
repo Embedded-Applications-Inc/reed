@@ -11,6 +11,7 @@ import {
 } from '@codemirror/state'
 import type { Command, EditorView, KeyBinding } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
+import { blockBetween } from './preview/blocks.ts'
 import { contentColumn, lineInfo, touchesPrefix } from './preview/linePrefix.ts'
 
 const STYLES = {
@@ -235,6 +236,44 @@ function siblingAbove(item: SyntaxNode): SyntaxNode | null {
 
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false })
 
+/**
+ * Enter after an opening `$$` or code fence adds the closing one, so that the text below does not
+ * become part of the block.
+ */
+const closeBlock: StateCommand = ({ state, dispatch }) => {
+  const { main, ranges } = state.selection
+  const line = state.doc.lineAt(main.head)
+  if (!main.empty || ranges.length > 1 || main.head !== line.to || state.readOnly) return false
+  const { prefix } = lineInfo(state, line)
+  const text = line.text.slice(prefix.to - line.from).trim()
+  const mark = text === '$$' ? text : /^(`{3,})[^`]*$|^(~{3,})/.exec(text)?.slice(1).find(Boolean)
+  if (!mark) return false
+
+  // An opening mark. The tree tells it from a closing one, except for a `$$` with nothing below it yet.
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1); node; node = node.parent) {
+    if ((node.name === 'BlockMath' || node.name === 'FencedCode') && node.from < line.from) return false
+  }
+  // If the marks further down do not pair up, one of them already closes this block.
+  const rest = state.sliceDoc(line.to).split('\n').slice(1)
+  const marks = rest.filter((other) => {
+    const own = other.replace(/^[\s>]+/, '').trimEnd()
+    return mark === '$$' ? own === mark : own.startsWith(mark)
+  })
+  if (marks.length % 2 === 1) return false
+
+  const lead = state.sliceDoc(line.from, prefix.to).replace(/[^\s>]/g, ' ')
+  const gap = /[^\s>]/.test(rest[0] ?? '') ? `\n${lead.trimEnd()}` : ''
+  dispatch(
+    state.update({
+      changes: { from: line.to, insert: `\n${lead}\n${lead}${mark}${gap}` },
+      selection: { anchor: line.to + 1 + lead.length },
+      scrollIntoView: true,
+      userEvent: 'input',
+    }),
+  )
+  return true
+}
+
 /** Enter continues a list or quote. On an empty item it moves out one level, and out of the list at the end. */
 export const enter: StateCommand = (target) => {
   const { state } = target
@@ -244,7 +283,7 @@ export const enter: StateCommand = (target) => {
     const { prefix, listDepth } = lineInfo(state, line)
     if (prefix.item && prefix.to >= line.to && listDepth > 1) return shiftItems(target, 'out')
   }
-  return continueMarkup(target)
+  return closeBlock(target) || continueMarkup(target)
 }
 
 /** Backspace at the start of a heading or task takes its marker away and keeps the text. */
@@ -280,6 +319,9 @@ function vertically(forward: boolean, select: boolean): Command {
       if (!select && !range.empty) return EditorSelection.cursor(forward ? range.to : range.from)
       const moved = view.moveVertically(range, forward)
       const { doc } = view.state
+      // A formula or diagram is as tall as many lines, but moving onto it always shows its source.
+      const block = blockBetween(view.state, range.head, moved.head)
+      if (block) return EditorSelection.cursor(forward ? block.from : block.to, forward ? 1 : -1, undefined, moved.goalColumn)
       if (doc.lineAt(moved.head).from === doc.lineAt(range.head).from) return moved
       const start = textStart(view.state, moved.head)
       return moved.head < start ? EditorSelection.cursor(start, 1, undefined, moved.goalColumn) : moved

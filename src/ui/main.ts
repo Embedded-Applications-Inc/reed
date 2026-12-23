@@ -1,3 +1,4 @@
+import 'katex/dist/katex.min.css'
 import { createEditor } from '../editor/editor.ts'
 import { imageUrl } from '../shared/images.ts'
 import type { FileHost, LoadedDocument, SaveResult } from '../shared/fileHost.ts'

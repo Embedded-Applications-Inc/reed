@@ -16,6 +16,11 @@ export default defineConfig({
   },
   renderer: {
     root: at('src/ui'),
-    build: { outDir: at('out/ui'), rolldownOptions: { input: at('src/ui/index.html') } },
+    build: {
+      outDir: at('out/ui'),
+      // The page may only load fonts from files, so small ones must not be put into the CSS.
+      assetsInlineLimit: 0,
+      rolldownOptions: { input: at('src/ui/index.html') },
+    },
   },
 })

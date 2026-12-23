@@ -2,7 +2,7 @@
 
 A small desktop Markdown editor in the style of Typora. It is being built in steps; see [BUILD-PLAN.md](BUILD-PLAN.md).
 
-**Now:** Markdown renders as you type, and its source appears where the cursor is. Math and Mermaid come next. Tables still show as text.
+**Now:** Markdown, math and Mermaid diagrams render as you type, and the source appears where the cursor is. Tables still show as text.
 
 ## Running
 
@@ -25,7 +25,8 @@ To open a file from the command line: `npm start -- -- path/to/file.md`
 | `Ctrl+1` to `Ctrl+6` | Heading level; press again for plain text |
 | `Tab`, `Shift+Tab` in a list | Move an item in or out |
 | `Enter` on an empty list item | Move out one level, then leave the list |
-| `Ctrl+click` on a link | Open it |
+| `Enter` after an opening `$$` or code fence | Add the closing one |
+| `Ctrl+click` on a link | Open it, also in a diagram |
 | `Left` or `Home` at the start of a line's text | Show the marker in front (`#`, `-`, `>`) |
 
 ## Trying it on a phone
@@ -55,9 +56,15 @@ npm run test:app   # builds Reed and drives the real app; windows appear briefly
 | `src/desktop` | The Electron part: windows, menus, files, recovery |
 | `test/samples` | Files whose exact bytes matter; git leaves their line endings alone |
 
+## Math and diagrams
+
+- Math is `$x^2$` in a line, or `$$` at the start and end of its own lines. Amounts such as `$5 and $6` stay as text.
+- A diagram is a code block marked `mermaid`. It is redrawn when you pause, and the last good picture stays, faded, while the source has a mistake.
+- Both work offline. [test/samples/math-and-diagrams.md](test/samples/math-and-diagrams.md) shows every kind.
+
 ## Links and images
 
-- Images load from the document's folder or over `https`. An online image tells its server that the document was opened, as in most Markdown editors.
+- Images, also those in diagrams, load from the document's folder or over `https`. An online image tells its server that the document was opened, as in most Markdown editors.
 - Files on other computers (`\\server\share`) are refused unless the document is there too, because just reading one can send your Windows sign-in details to that computer.
 - A link never runs a program. Markdown files open in Reed, web links open in the browser, and other files are shown in their folder.
 

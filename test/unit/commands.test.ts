@@ -87,6 +87,19 @@ describe('lists', () => {
     ['moves an empty item out one level', '- a\n  - b\n  - |', '- a\n  - b\n- |'],
     ['leaves the list from an empty item', '- a\n- |', '- a\n|'],
     ['continues a quote', '> a|', '> a\n> |'],
+    ['closes a formula', '$$|', '$$\n|\n$$'],
+    ['closes a code block', '```js|', '```js\n|\n```'],
+    ['closes a long fence', 'a\n\n~~~~|\n', 'a\n\n~~~~\n|\n~~~~\n'],
+    ['closes a block in a list', '- a\n\n  ```mermaid|', '- a\n\n  ```mermaid\n  |\n  ```'],
+    ['closes a block that starts an item', '- $$|', '- $$\n  |\n  $$'],
+    ['closes a block in a quote', '> $$|', '> $$\n> |\n> $$'],
+    ['keeps text below a new block out of it', '$$|\ntext', '$$\n|\n$$\n\ntext'],
+    ['closes a new block above others', '```|\n\n```js\na\n```', '```\n|\n```\n\n```js\na\n```'],
+    // The editor's usual Enter takes over.
+    ['adds nothing to a closed formula', '$$|\nx\n$$', null],
+    ['adds nothing to a closed code block', '```js|\nx\n```', null],
+    ['adds nothing after a formula', '$$\nx\n$$|', null],
+    ['adds nothing after a code block', '```\nx\n```|', null],
   ])('Enter %s', (_name, before, after) => {
     expect(run(enter, before)).toBe(after)
   })

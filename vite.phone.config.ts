@@ -16,6 +16,6 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: at('out/phone'), emptyOutDir: true },
+  build: { outDir: at('out/phone'), emptyOutDir: true, assetsInlineLimit: 0 },
   preview: { port: 4173 },
 })
