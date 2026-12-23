@@ -13,7 +13,7 @@
  * They use it when REED_APP names its program, which this prints.
  */
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -113,8 +113,10 @@ function packWindows(folder) {
   // Windows has its own tar, which also makes zip files.
   run(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32\\tar.exe'), ['-a', '-c', '-f', zip, '-C', work, name])
   console.log(`Built ${zip}`)
-  const values = { AppVersion: version, Build: build, SourceDir: folder, OutputDir: join(root, 'dist'), OutputName: `${name}-setup` }
+  const values = { AppVersion: version, Build: build, SourceDir: folder, OutputDir: work, OutputName: `${name}-setup` }
   run(innoSetup, ['/Q', ...Object.entries(values).map(([key, value]) => `/D${key}=${value}`), 'scripts\\reed.iss'])
+  // Made in the temporary folder too: a program watching dist/ can lock the installer while it is being written.
+  copyFileSync(join(work, `${name}-setup.exe`), setup)
   console.log(`Built ${setup}`)
 }
 
