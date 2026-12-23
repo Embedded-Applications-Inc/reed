@@ -1,0 +1,28 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { FileHost } from '../../shared/fileHost.ts'
+import { CHANNELS } from '../channels.ts'
+
+/*
+ * The page gets these named operations and nothing else. It never sends a path of its own:
+ * paths come from the main process, or from files the user really dropped on the window.
+ */
+const host: FileHost = {
+  load: () => ipcRenderer.invoke(CHANNELS.load),
+  onDocument: (listener) => {
+    ipcRenderer.on(CHANNELS.document, (_event, document) => listener(document))
+  },
+  onCommand: (listener) => {
+    ipcRenderer.on(CHANNELS.command, (_event, command) => listener(command))
+  },
+  save: (text) => ipcRenderer.invoke(CHANNELS.save, text),
+  saveAs: (text) => ipcRenderer.invoke(CHANNELS.saveAs, text),
+  openDropped: (files) => {
+    const paths = files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== '')
+    if (paths.length > 0) ipcRenderer.send(CHANNELS.openDropped, paths)
+  },
+  setDirty: (dirty) => ipcRenderer.send(CHANNELS.setDirty, dirty),
+  keepRecoveryCopy: (text) => ipcRenderer.send(CHANNELS.keepRecoveryCopy, text),
+  close: () => ipcRenderer.send(CHANNELS.close),
+}
+
+contextBridge.exposeInMainWorld('reedHost', host)

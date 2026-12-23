@@ -1,0 +1,98 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #1e1f1c);
+  --text: light-dark(#24292b, #dcded6);
+  --quiet: light-dark(#5f686b, #a0a498);
+  --line: light-dark(#e2e5e3, #35372f);
+  --accent: light-dark(#3f7d4e, #8fc79b);
+  --selection: light-dark(#cfe5d3, #3b5341);
+  --notice: light-dark(#fdf3d3, #443b1c);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--text);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#notice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--notice);
+}
+
+#notice button {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+#editor {
+  flex: 1;
+  min-height: 0;
+}
+
+#status {
+  display: flex;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: 4px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+}
+
+.cm-editor {
+  height: 100%;
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+.cm-editor .cm-scroller {
+  font: 16px/1.65 'Cascadia Code', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+}
+
+.cm-editor .cm-content {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 0 40vh;
+  caret-color: var(--accent);
+}
+
+/* On the line and not the content, so that the selection stops at the text. */
+.cm-editor .cm-line {
+  padding: 0 40px;
+}
+
+.cm-editor .cm-cursor {
+  border-left: 2px solid var(--accent);
+}
+
+.cm-editor .cm-selectionLayer .cm-selectionBackground,
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--selection);
+}

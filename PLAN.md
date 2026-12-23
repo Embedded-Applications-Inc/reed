@@ -91,6 +91,7 @@ Each step ends with something you can run.
 reed/
   src/editor/    CodeMirror setup, in-place rendering, math, Mermaid (no Electron code)
   src/ui/        outline, find, status bar, themes
+  src/shared/    text encoding, and the interface for files
   src/desktop/   Electron window, menus, files, export
   test/          sample documents and tests
 ```

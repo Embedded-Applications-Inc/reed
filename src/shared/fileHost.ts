@@ -1,0 +1,44 @@
+/**
+ * The one interface between Reed's page and whatever provides files.
+ *
+ * The desktop app implements it through Electron. A web app can supply its own version,
+ * so nothing in `src/editor` or `src/ui` may assume Electron.
+ */
+import type { TextFormat } from './textFormat.ts'
+
+export interface LoadedDocument {
+  name: string
+  text: string
+  /** Text as it is on disk. Differs from `text` when unsaved work was recovered. */
+  savedText: string
+  format: TextFormat
+  /** `text` came from a recovery copy. */
+  recovered: boolean
+}
+
+export type SaveResult =
+  | { status: 'saved'; name: string; format: TextFormat }
+  | { status: 'cancelled' }
+  | { status: 'failed' }
+
+export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | 'undo' | 'redo'
+
+export interface FileHost {
+  /** The document this window should show. */
+  load(): Promise<LoadedDocument>
+  /** Called when the host replaces this window's document. */
+  onDocument(listener: (document: LoadedDocument) => void): void
+  /** Called for menu items that the page carries out. */
+  onCommand(listener: (command: HostCommand) => void): void
+  /** Saves to the current file, asking for a name if there is none. Failures are shown to the user by the host. */
+  save(text: string): Promise<SaveResult>
+  /** Saves under a name the user chooses. */
+  saveAs(text: string): Promise<SaveResult>
+  /** Opens files that were dropped on the window. */
+  openDropped(files: File[]): void
+  setDirty(dirty: boolean): void
+  /** Keeps a copy of unsaved text, so a crash does not lose it. */
+  keepRecoveryCopy(text: string): void
+  /** Asks to close the window, prompting if there are unsaved changes. */
+  close(): void
+}

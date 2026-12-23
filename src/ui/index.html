@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Reed</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="notice" role="status" hidden>
+      <span id="notice-text"></span>
+      <button id="notice-close" type="button">Dismiss</button>
+    </div>
+    <main id="editor"></main>
+    <footer id="status">
+      <span id="save-state" role="status"></span>
+      <span id="line-ending"></span>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

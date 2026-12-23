@@ -24,24 +24,26 @@ I tried the editor and math libraries in a scratch folder before writing this:
 - **Large files are workable.** A 0.85 MB document parsed in 0.44 seconds, and the editor can parse in the background.
 - **Mermaid is 2.7 MB** as a single file, so it loads only when needed.
 
-Not tried yet: Electron itself, drawing a Mermaid diagram, and how hidden syntax feels while typing.
+Not tried yet: drawing a Mermaid diagram, and how hidden syntax feels while typing.
 
 ## Step 1: shell and files
 
-- [ ] Create the project with electron-vite, TypeScript in strict mode, Vitest and a git repository
-- [ ] Open one window with a CodeMirror editor in plain Markdown mode
-- [ ] Put all file operations behind one small interface, so the web app can supply its own version later
-- [ ] Lock down the page: no direct disk access, only named operations such as open and save
-- [ ] Menus and keys: `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`
-- [ ] Open by drag and drop, from the recent list, and from the command line
-- [ ] Record and restore line endings, the byte order mark, and whether the file ends with a newline
-- [ ] Save through a temporary file and then swap it in, so a crash cannot leave half a file
-- [ ] Ask before closing with unsaved changes, and before overwriting a file that changed on disk
-- [ ] Remember window size and position
+- [x] Create the project with electron-vite, TypeScript in strict mode, Vitest and a git repository
+- [x] Open one window with a CodeMirror editor in plain Markdown mode
+- [x] Put all file operations behind one small interface, so the web app can supply its own version later
+- [x] Lock down the page: no direct disk access, only named operations such as open and save
+- [x] Menus and keys: `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`
+- [x] Open by drag and drop, from the recent list, and from the command line
+- [x] Record and restore line endings, the byte order mark, and whether the file ends with a newline
+- [x] Save through a temporary file and then swap it in, so a crash cannot leave half a file
+- [x] Ask before closing with unsaved changes, and before overwriting a file that changed on disk
+- [x] Remember window size and position
 
 **Mixed line endings:** if a file mixes both kinds, Reed says so and saves with the more common one. It never rewrites a file you have not edited.
 
 **Check:** tests open and save sample files (Windows, Unix, with a byte order mark, no final newline, accented text) and compare the bytes.
+
+**Built 22 December 2026.** The tests cover the check above and drive the real app on Windows. Not tried yet: macOS, Linux, and dragging a file in by hand (the tests simulate it).
 
 ## Step 2: in-place rendering
 
