@@ -68,6 +68,8 @@ export function blockBetween(state: EditorState, start: number, end: number): { 
 /** Blocks that hold other blocks. */
 export const CONTAINERS = new Set(['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem', 'Task'])
 
+type Read = (from: number, to: number) => string
+
 /** The parts of a block that hold its text. */
 const SOURCES: Record<string, string> = { BlockMath: 'MathText', FencedCode: 'CodeText', HTMLBlock: '' }
 
@@ -77,6 +79,7 @@ function findBlocks(state: EditorState, before: readonly RenderedBlock[], change
   for (const block of before) old.set(changes ? changes.mapPos(block.from, 1) : block.from, block)
 
   const settings = frontMatterEnd(state.doc)
+  const read: Read = (from, to) => state.sliceDoc(from, to)
   const found: RenderedBlock[] = []
   tree.iterate({
     enter(ref) {
@@ -87,9 +90,9 @@ function findBlocks(state: EditorState, before: readonly RenderedBlock[], change
         if (rows) found.push({ from: ref.from, to: ref.to, kind: 'table', source: '', good: null, rows })
         return false
       }
-      const kind = ref.name in SOURCES ? blockKind(state, ref.node) : null
+      const kind = ref.name in SOURCES ? blockKind(ref.node, read) : null
       if (kind) {
-        const source = blockSource(state, ref.node)
+        const source = blockSource(ref.node, read)
         if (source.trim() !== '') {
           const previous = old.get(ref.from)
           const good = kind === 'diagram' && previous?.kind === kind ? lastGood(previous) : null
@@ -116,24 +119,24 @@ function lastGood(block: RenderedBlock): string | null {
 }
 
 /** What a closed block shows, or null if it stays as text. */
-function blockKind(state: EditorState, node: SyntaxNode): RenderedBlock['kind'] | null {
-  if (node.name === 'HTMLBlock') return canShow(blockSource(state, node)) ? 'html' : null
+export function blockKind(node: SyntaxNode, read: Read): RenderedBlock['kind'] | null {
+  if (node.name === 'HTMLBlock') return canShow(blockSource(node, read)) ? 'html' : null
   if (node.name === 'BlockMath') return node.getChildren('MathMark').length === 2 ? 'math' : null
   const language = node.getChild('CodeInfo')
   if (!language || node.getChildren('CodeMark').length < 2) return null
-  const name = state.sliceDoc(language.from, language.to).split(/[\s{]/)[0]?.toLowerCase()
+  const name = read(language.from, language.to).split(/[\s{]/)[0]?.toLowerCase()
   if (name === 'mermaid') return 'diagram'
   return name === 'math' ? 'math' : null
 }
 
 /** The text of a block without its marks, quote markers and list indentation. */
-function blockSource(state: EditorState, node: SyntaxNode): string {
-  const parts = SOURCES[node.name]
+export function blockSource(node: SyntaxNode, read: Read): string {
+  const parts = node.name === 'CodeBlock' ? 'CodeText' : SOURCES[node.name]
   // HTML has no parts, and the spaces and quote markers at the start of its lines are taken out here.
-  if (!parts) return state.sliceDoc(node.from, node.to).replace(/\n[ \t]*(>[ \t]?)+/g, '\n')
+  if (!parts) return read(node.from, node.to).replace(/\n[ \t]*(>[ \t]?)+/g, '\n')
   return node
     .getChildren(parts)
-    .map((part) => state.sliceDoc(part.from, part.to))
+    .map((part) => read(part.from, part.to))
     .join('')
 }
 

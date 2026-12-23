@@ -1,10 +1,25 @@
-# Reed
+# <img src="assets/icon/reed.png" alt="" width="40"> Reed
 
-A small desktop Markdown editor in the style of Typora. It is being built in steps; see [BUILD-PLAN.md](BUILD-PLAN.md).
+A small desktop Markdown editor in the style of Typora. How it was built is in [BUILD-PLAN.md](BUILD-PLAN.md).
 
-**Now:** Markdown, tables, math and Mermaid diagrams render as you type, and the source appears where the cursor is. There is an outline, find and replace, a source view and a theme setting. Export and an installer come next.
+**Now:** Markdown, tables, math and Mermaid diagrams render as you type, and the source appears where the cursor is. There is an outline, find and replace, a source view, a theme setting, and export to HTML and PDF.
 
-## Running
+## Installing
+
+`npm run package` makes these in `dist`:
+
+| System | File | How to install |
+| --- | --- | --- |
+| Windows | `reed-<version>-windows-x64-setup.exe` | Run it. It installs for you alone or for all users |
+| Windows | `reed-<version>-windows-x64.zip` | Unzip anywhere and run `Reed.exe` |
+| Linux | `reed-<version>-linux-x64.tar.gz` | Extract it and run `install.sh` |
+| macOS | `reed-<version>-macos-arm64.zip` | Unzip and move `Reed.app` to Applications |
+
+- **Not signed:** Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
+- **Opening `.md` files with a double-click:** right-click one, choose **Open with > Choose another app**, pick Reed and choose **Always**. Windows leaves this choice to you.
+- **Settings** stay in `%APPDATA%\Reed`, also after an update or removal.
+
+## Running from the source
 
 You need Node 22.12 or later.
 
@@ -51,6 +66,14 @@ npm test           # quick tests of files, rendering rules and editing keys
 npm run test:app   # builds Reed and drives the real app; windows appear briefly
 ```
 
+To run the app tests on the packed program, make one with `node scripts/package.mjs --for-tests` and set `REED_APP` to the path it prints before `npx vitest run --project app`.
+
+## Releasing
+
+Sprig's Build button uses `.release.json`, or run `npm run package`. The Windows installer needs Inno Setup: `winget install JRSoftware.InnoSetup`. The version is that of the last release tag, such as `v1.0.0`, and each system's package is built on that system.
+
+After changing the drawing in `assets/icon/reed.svg`, `npm run icons` makes the icon files again.
+
 ## Where things are
 
 | Folder | What it holds |
@@ -60,6 +83,7 @@ npm run test:app   # builds Reed and drives the real app; windows appear briefly
 | `src/shared` | Line endings and text encoding, and `fileHost.ts`, the one interface between the page and whatever provides files |
 | `src/web` | A stand-in for files, for the phone trial |
 | `src/desktop` | The Electron part: windows, menus, files, recovery |
+| `scripts` | Packaging, the Windows installer, and the icon files |
 | `test/samples` | Files whose exact bytes matter; git leaves their line endings alone |
 
 ## Math and diagrams
@@ -67,6 +91,16 @@ npm run test:app   # builds Reed and drives the real app; windows appear briefly
 - Math is `$x^2$` in a line, or `$$` at the start and end of its own lines. Amounts such as `$5 and $6` stay as text.
 - A diagram is a code block marked `mermaid`. It is redrawn when you pause, and the last good picture stays, faded, while the source has a mistake.
 - Both work offline. [test/samples/math-and-diagrams.md](test/samples/math-and-diagrams.md) shows every kind.
+
+## Exporting
+
+**File > Export** makes a PDF or a web page from what is in the window, saved or not.
+
+- The web page is one file with its images, formulas and diagrams inside. Images from the web stay on the web.
+- Both are always light, also when Reed is dark.
+- A PDF uses Letter paper in the countries that do, and A4 elsewhere. Folded sections are open in it.
+- A formula or diagram with a mistake is exported as its source, and Reed says so.
+- Single line breaks are kept, as you see them in Reed.
 
 ## Tables, HTML and settings
 

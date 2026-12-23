@@ -24,7 +24,14 @@ export type SaveResult =
   | { status: 'cancelled' }
   | { status: 'failed' }
 
-export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | 'outline' | EditorCommand
+/** Formats that a document can be exported to. */
+export type ExportKind = 'html' | 'pdf'
+
+export type ExportResult =
+  /** `missing` is how many images next to the document could not be found. */
+  { status: 'saved'; name: string; missing: number } | { status: 'cancelled' } | { status: 'failed' }
+
+export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | 'exportHtml' | 'exportPdf' | 'outline' | EditorCommand
 
 export interface FileHost {
   /** The document this window should show. */
@@ -37,6 +44,8 @@ export interface FileHost {
   save(text: string): Promise<SaveResult>
   /** Saves under a name the user chooses. */
   saveAs(text: string): Promise<SaveResult>
+  /** Writes an exported page to a file the user chooses. Failures are shown to the user by the host. */
+  exportAs(kind: ExportKind, html: string): Promise<ExportResult>
   /** Opens files that were dropped on the window. */
   openDropped(files: File[]): void
   /** Follows a link the user clicked: a web address, or a file next to the document. */

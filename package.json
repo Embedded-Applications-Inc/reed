@@ -19,6 +19,8 @@
     "test": "vitest run --project unit",
     "test:app": "electron-vite build && vitest run --project app",
     "postinstall": "install-electron",
+    "package": "node scripts/package.mjs",
+    "icons": "electron scripts/make-icons.mjs",
     "phone": "vite build --config vite.phone.config.ts --logLevel warn && vite preview --config vite.phone.config.ts --host"
   },
   "devDependencies": {
@@ -29,6 +31,8 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
+    "@electron/fuses": "^2.1.3",
+    "@electron/packager": "^20.3.1",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",

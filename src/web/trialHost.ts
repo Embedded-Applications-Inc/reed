@@ -67,6 +67,7 @@ const host: FileHost = {
   onCommand: () => undefined,
   save,
   saveAs: save,
+  exportAs: async () => ({ status: 'cancelled' }),
   openDropped: () => undefined,
   openLink: (target) => {
     if (/^https?:/i.test(target)) window.open(target, '_blank', 'noopener')

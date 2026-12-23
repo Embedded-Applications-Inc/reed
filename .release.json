@@ -1,0 +1,64 @@
+{
+  "build": "npm run package",
+  "releaseBranches": [
+    "main"
+  ],
+  "allowedDirtyPaths": [],
+  "artifacts": [
+    {
+      "source": "dist/reed-*-windows-x64-setup.exe",
+      "suffix": "windows-x64-setup",
+      "platform": "windows",
+      "description": "Windows x64 installer, for the current user (no admin rights) or for all users (Program Files)"
+    },
+    {
+      "source": "dist/reed-*-windows-x64.zip",
+      "suffix": "windows-x64",
+      "platform": "windows",
+      "description": "Portable Windows x64 zip: unzip and run Reed.exe"
+    },
+    {
+      "source": "dist/reed-*-linux-x64.tar.gz",
+      "suffix": "linux-x64",
+      "platform": "linux",
+      "description": "Linux x64 tarball with install.sh"
+    },
+    {
+      "source": "dist/reed-*-macos-arm64.zip",
+      "suffix": "macos-arm64",
+      "platform": "macos",
+      "description": "Reed.app for Macs with Apple silicon"
+    }
+  ],
+  "deployName": {
+    "includeTag": true,
+    "includeCommitCount": true,
+    "includeBranch": true,
+    "includeShortSha": true,
+    "includeDate": true
+  },
+  "targets": [
+    {
+      "type": "folder",
+      "name": "Local",
+      "path": "_deploy/"
+    },
+    {
+      "type": "folder",
+      "name": "Shared drive",
+      "enabled": false,
+      "path": ""
+    }
+  ],
+  "instructions": [
+    "Node.js 22.12 or later is installed, and npm ci has been run.",
+    "Inno Setup 6.3+ is installed (Windows), for the installer: winget install JRSoftware.InnoSetup",
+    "The unit and app tests pass: npm test and npm run test:app",
+    "The version comes from the release tag, not from package.json.",
+    "Each system's package is built on that system."
+  ],
+  "notesInstructions": [
+    "Readers are people who write Markdown: describe what changed in the app, not in the code.",
+    "End the notes with an '## Install' section. Windows: run the windows-x64-setup.exe installer (give its deployed file name); it asks whether to install for the current user (no admin rights) or for all users (needs admin rights), adds a Start menu entry, updates an earlier install in place keeping settings, and is removed from Settings > Apps. To open Markdown files with a double-click, right-click one, choose Open with > Choose another app, pick Reed and choose Always. It isn't signed, so SmartScreen may warn: choose More info, then Run anyway. Or unzip the windows-x64 zip anywhere and run Reed.exe. Linux: extract the linux-x64 tarball with tar xzf and run install.sh in it, which installs for the current user without sudo."
+  ]
+}

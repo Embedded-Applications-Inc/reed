@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A reed cut into a pen, with a leaf that makes it a lowercase r, and the first line it wrote. -->
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#36ad72"/>
+      <stop offset="1" stop-color="#0f5f63"/>
+    </linearGradient>
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="212" fill="url(#page)"/>
+  <path d="M412 540 C412 326 556 198 818 210 C800 408 648 502 412 540 Z" fill="#ffdc7c"/>
+  <path d="M270 246 a68 68 0 0 1 136 0 V648 L338 846 L270 648 Z" fill="#fff"/>
+  <path id="slit" d="M338 636 V750" stroke="#1b7468" stroke-width="26" stroke-linecap="round"/>
+  <path d="M492 804 H766" stroke="#ffdc7c" stroke-width="76" stroke-linecap="round"/>
+</svg>

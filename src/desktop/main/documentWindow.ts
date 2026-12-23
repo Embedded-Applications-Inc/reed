@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { basename, join } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { basename, extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, screen, type MessageBoxOptions, type Rectangle } from 'electron'
-import type { HostCommand, LoadedDocument, SaveResult } from '../../shared/fileHost.ts'
+import type { ExportKind, ExportResult, HostCommand, LoadedDocument, SaveResult } from '../../shared/fileHost.ts'
 import { IMAGE_SCHEME } from './images.ts'
 import { defaultFormat, encodeText, type TextFormat } from '../../shared/textFormat.ts'
 import { CHANNELS } from '../channels.ts'
+import { embedImages, toPdf } from './exporting.ts'
 import { describeError, hashBytes, hashOnDisk, writeSafely, type FileOnDisk } from './files.ts'
-import { readJson, writeJson, type RecentFiles, type RecoveryCopy, type RecoveryStore } from './store.ts'
+import { readJson, samePath, writeJson, type RecentFiles, type RecoveryCopy, type RecoveryStore } from './store.ts'
 import { placeWindow, type Placement } from './windowPlacement.ts'
 
 export const MARKDOWN_FILTERS = [
@@ -14,6 +16,11 @@ export const MARKDOWN_FILTERS = [
   { name: 'Text', extensions: ['txt'] },
   { name: 'All files', extensions: ['*'] },
 ]
+
+const EXPORT_FILTERS = {
+  html: [{ name: 'Web page', extensions: ['html'] }],
+  pdf: [{ name: 'PDF', extensions: ['pdf'] }],
+}
 
 export interface WindowServices {
   dataFolder: string
@@ -66,6 +73,8 @@ export class DocumentWindow {
       minHeight: 240,
       show: false,
       backgroundColor: pageColour(),
+      // The packed app has its icon in the program itself.
+      ...(app.isPackaged ? {} : { icon: join(app.getAppPath(), 'assets/icon/reed.png') }),
       webPreferences: {
         preload: join(import.meta.dirname, '../preload/index.cjs'),
         contextIsolation: true,
@@ -233,6 +242,38 @@ export class DocumentWindow {
     }
   }
 
+  async exportAs(kind: ExportKind, html: string): Promise<ExportResult> {
+    let name = this.name
+    try {
+      const { path } = this.#state
+      const suggested = path ?? name
+      const { canceled, filePath } = await dialog.showSaveDialog(this.window, {
+        title: 'Export',
+        defaultPath: `${suggested.slice(0, suggested.length - extname(suggested).length)}.${kind}`,
+        filters: EXPORT_FILTERS[kind],
+      })
+      if (canceled || !filePath) return { status: 'cancelled' }
+      name = basename(filePath)
+      const target = await realpath(filePath).catch(() => filePath)
+      if ((path !== null && samePath(path, target)) || this.#services.isOpenElsewhere(target, this)) {
+        await this.#ask({
+          type: 'warning',
+          message: `“${name}” is open in Reed.`,
+          detail: 'Exporting would replace that document. Choose a different name.',
+        })
+        return { status: 'cancelled' }
+      }
+      const page = await embedImages(html, path)
+      await writeSafely(filePath, kind === 'pdf' ? await toPdf(page.html) : new TextEncoder().encode(page.html))
+      return { status: 'saved', name, missing: page.missing }
+    } catch (error) {
+      if (!this.window.isDestroyed()) {
+        await this.#ask({ type: 'error', message: `Reed could not export “${name}”.`, detail: describeError(error) })
+      }
+      return { status: 'failed' }
+    }
+  }
+
   #encode(text: string): Uint8Array {
     const { exactBytes, savedText, format } = this.#state
     return exactBytes && text === savedText ? exactBytes : encodeText(text, format)
@@ -252,7 +293,8 @@ export class DocumentWindow {
       filters: MARKDOWN_FILTERS,
     })
     if (canceled || !filePath) return null
-    if (this.#services.isOpenElsewhere(filePath, this)) {
+    // The same file can have several names, through links or short Windows names.
+    if (this.#services.isOpenElsewhere(await realpath(filePath).catch(() => filePath), this)) {
       await this.#ask({
         type: 'warning',
         message: `“${basename(filePath)}” is open in another window.`,

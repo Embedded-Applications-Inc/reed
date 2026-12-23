@@ -35,8 +35,8 @@ This means opening and saving a file never reformats it, which keeps git diffs c
 | Math | KaTeX |
 | Diagrams | Mermaid, loaded only when a document contains one |
 | HTML clean-up | DOMPurify |
-| HTML and PDF export | markdown-it, plus Electron's print to PDF |
-| Build, test, package | electron-vite, Vitest, electron-builder |
+| HTML and PDF export | The same Markdown parser as the editor, plus Electron's print to PDF |
+| Build, test, package | electron-vite, Vitest, @electron/packager and Inno Setup |
 
 All are open source under permissive terms (MIT, or Apache 2.0 for DOMPurify). The installed Node 22.12 meets the minimum these tools ask for.
 

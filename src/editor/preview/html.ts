@@ -7,13 +7,13 @@ import { belowStyle } from './diagramWidget.ts'
  * the same as on GitHub. Images follow the rules for images in a document, and links open only when
  * the editor is asked to. HTML with anything else in it stays as text.
  */
-const TAGS = [
+export const TAGS = [
   'a', 'abbr', 'b', 'blockquote', 'br', 'caption', 'center', 'cite', 'code', 'col', 'colgroup', 'dd', 'del', 'details', 'dfn',
   'div', 'dl', 'dt', 'em', 'figcaption', 'figure', 'font', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li',
   'mark', 'ol', 'p', 'pre', 'q', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span', 'strike', 'strong', 'sub', 'summary', 'sup',
   'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'tt', 'u', 'ul', 'var', 'wbr',
 ]
-const ATTRIBUTES = [
+export const ATTRIBUTES = [
   'align', 'alt', 'border', 'cellpadding', 'cellspacing', 'color', 'colspan', 'dir', 'height', 'href', 'lang', 'open', 'reversed',
   'rowspan', 'span', 'src', 'start', 'title', 'valign', 'width',
 ]
@@ -39,6 +39,27 @@ export function readTag(source: string): HtmlTag | null {
 }
 
 export const isInlineTag = (name: string): boolean => INLINE.has(name)
+
+/** Whether an element has no closing tag, such as `<br>`. */
+export const isEmptyTag = (name: string): boolean => EMPTY.has(name)
+
+export function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** HTML without its comments, and with the tags that Reed does not show turned into text. */
+export function keepAllowedTags(html: string): string {
+  let kept = ''
+  let position = 0
+  const source = html.replace(/<!--[\s\S]*?-->/g, '')
+  const text = (from: number, to: number): string => source.slice(from, to).replaceAll('<', '&lt;')
+  for (const match of source.matchAll(TAG)) {
+    kept += text(position, match.index)
+    position = match.index + match[0].length
+    kept += allowed.has(match[2]!.toLowerCase()) ? match[0] : text(match.index, position)
+  }
+  return kept + text(position, source.length)
+}
 
 /** Whether Reed can show this HTML by itself: all of it allowed, every element closed, and something to see. */
 export function canShow(html: string): boolean {

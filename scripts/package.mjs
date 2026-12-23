@@ -1,0 +1,168 @@
+/*
+ * Builds Reed for the system it runs on and packs it into dist/:
+ *
+ *   Windows  reed-<version>-windows-x64-setup.exe and reed-<version>-windows-x64.zip
+ *   Linux    reed-<version>-linux-<x64|arm64>.tar.gz, with install.sh in it
+ *   macOS    reed-<version>-macos-<x64|arm64>.zip, with Reed.app in it
+ *
+ *   npm run package
+ *
+ * The Windows installer needs Inno Setup 6.3 or later: winget install JRSoftware.InnoSetup
+ *
+ * With --for-tests it only makes the app, and leaves in what the app tests need to drive it.
+ * They use it when REED_APP names its program, which this prints.
+ */
+import { execFileSync } from 'node:child_process'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { flipFuses, FuseV1Options, FuseVersion } from '@electron/fuses'
+import { packager } from '@electron/packager'
+
+const root = join(import.meta.dirname, '..')
+process.chdir(root)
+const forTests = process.argv.includes('--for-tests')
+const { platform } = process
+const run = (program, args) => execFileSync(program, args, { stdio: 'inherit' })
+const about = JSON.parse(readFileSync('package.json', 'utf8'))
+const { version, build } = findVersion()
+const system = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform]
+if (!system) throw new Error(`Reed cannot be packed on ${platform}`)
+// Windows on Arm runs the x64 version too.
+const arch = platform === 'win32' ? 'x64' : process.arch
+const name = `reed-${version}-${system}-${arch}`
+console.log(`Version ${version}, build ${build}`)
+
+// Fail before the slow work.
+const innoSetup = platform === 'win32' && !forTests ? findInnoSetup() : null
+
+run(process.execPath, ['node_modules/electron-vite/bin/electron-vite.js', 'build', '--logLevel', 'warn'])
+
+// Not in dist/: other Electron apps that watch this folder, such as Typora, open the app's files and lock them.
+const work = mkdtempSync(join(tmpdir(), 'reed-package-'))
+process.on('exit', () => rmSync(work, { recursive: true, force: true, maxRetries: 5 }))
+
+// Only what the app needs at run time. Everything it uses is already built into out/.
+const staging = join(work, 'staging')
+mkdirSync(`${staging}/out`, { recursive: true })
+for (const part of ['main', 'preload', 'ui']) cpSync(`out/${part}`, `${staging}/out/${part}`, { recursive: true })
+const { productName, description, author, type, main } = about
+writeFileSync(`${staging}/package.json`, JSON.stringify({ name: about.name, productName, version, description, author, type, main }, null, 2))
+
+const [built] = await packager({
+  dir: staging,
+  out: join(work, 'packed'),
+  quiet: true,
+  name: productName,
+  executableName: platform === 'linux' ? 'reed' : productName,
+  platform,
+  arch,
+  electronVersion: JSON.parse(readFileSync('node_modules/electron/package.json', 'utf8')).version,
+  appVersion: version,
+  buildVersion: `${version}.${build}`,
+  appBundleId: 'com.embeddedinc.reed',
+  appCopyright: `© ${new Date().getFullYear()} Embedded Inc.`,
+  appCategoryType: 'public.app-category.productivity',
+  icon: 'assets/icon/reed',
+  asar: true,
+  prune: false,
+  win32metadata: { CompanyName: 'Embedded Inc.', FileDescription: productName, ProductName: productName },
+  extendInfo: {
+    CFBundleDocumentTypes: [
+      {
+        CFBundleTypeName: 'Markdown document',
+        CFBundleTypeRole: 'Editor',
+        LSHandlerRank: 'Alternate',
+        LSItemContentTypes: ['net.daringfireball.markdown'],
+        CFBundleTypeExtensions: ['md', 'markdown', 'mdown', 'mkd'],
+      },
+    ],
+  },
+})
+
+// Closes ways to make the installed program run other code.
+const program = { win32: 'Reed.exe', darwin: 'Reed.app', linux: 'reed' }[platform]
+await flipFuses(join(built, program), {
+  version: FuseVersion.V1,
+  resetAdHocDarwinSignature: platform === 'darwin' && arch === 'arm64',
+  [FuseV1Options.RunAsNode]: false,
+  [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+  [FuseV1Options.EnableNodeCliInspectArguments]: forTests,
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: platform !== 'linux',
+  [FuseV1Options.OnlyLoadAppFromAsar]: true,
+})
+
+mkdirSync('dist', { recursive: true })
+if (forTests) {
+  const folder = join(tmpdir(), 'reed-for-tests')
+  rmSync(folder, { recursive: true, force: true })
+  await move(built, folder)
+  console.log(`Built ${join(folder, program)}`)
+} else {
+  const folder = join(work, name)
+  await move(built, folder)
+  await { win32: packWindows, linux: packLinux, darwin: packMac }[platform](folder)
+}
+
+function packWindows(folder) {
+  const zip = `dist/${name}.zip`
+  const setup = `dist/${name}-setup.exe`
+  rmSync(zip, { force: true })
+  rmSync(setup, { force: true })
+  // Windows has its own tar, which also makes zip files.
+  run(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32\\tar.exe'), ['-a', '-c', '-f', zip, '-C', work, name])
+  console.log(`Built ${zip}`)
+  const values = { AppVersion: version, Build: build, SourceDir: folder, OutputDir: join(root, 'dist'), OutputName: `${name}-setup` }
+  run(innoSetup, ['/Q', ...Object.entries(values).map(([key, value]) => `/D${key}=${value}`), 'scripts\\reed.iss'])
+  console.log(`Built ${setup}`)
+}
+
+async function packLinux(folder) {
+  // The app goes in a folder of its own, next to what installs it.
+  await move(folder, `${folder}-app`)
+  mkdirSync(folder)
+  await move(`${folder}-app`, `${folder}/reed`)
+  cpSync('assets/icon/reed.png', `${folder}/reed.png`)
+  for (const script of ['install.sh', 'uninstall.sh']) {
+    cpSync(`scripts/linux/${script}`, `${folder}/${script}`)
+    chmodSync(`${folder}/${script}`, 0o755)
+  }
+  run('tar', ['-C', work, '-czf', `dist/${name}.tar.gz`, name])
+  console.log(`Built dist/${name}.tar.gz`)
+}
+
+function packMac(folder) {
+  rmSync(`dist/${name}.zip`, { force: true })
+  // Keeps the links inside the app, which ordinary zip tools do not.
+  run('ditto', ['-c', '-k', '--keepParent', `${folder}/Reed.app`, `dist/${name}.zip`])
+  console.log(`Built dist/${name}.zip`)
+}
+
+/** Renames a folder. On Windows, a virus scanner can hold a new program for some seconds. */
+async function move(from, to) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return renameSync(from, to)
+    } catch (error) {
+      if (tries >= 60 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error
+      await wait(500)
+    }
+  }
+}
+
+/** The version of the last release tag, and the commits since. Without a tag, the version in package.json. */
+function findVersion() {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+  const [, tag, since] = /^v(\d+\.\d+\.\d+)-(\d+)-g/.exec(git('describe', '--tags', '--long', '--match', 'v[0-9]*', '--always')) ?? []
+  return tag ? { version: tag, build: since } : { version: about.version, build: git('rev-list', '--count', 'HEAD') }
+}
+
+/** Inno Setup's compiler. Its installer does not add it to PATH. */
+function findInnoSetup() {
+  const { LOCALAPPDATA = '', ProgramFiles = '' } = process.env
+  const folders = [join(LOCALAPPDATA, 'Programs'), process.env['ProgramFiles(x86)'] ?? '', ProgramFiles]
+  const found = folders.map((parent) => join(parent, 'Inno Setup 6', 'ISCC.exe')).find((path) => existsSync(path))
+  if (!found) throw new Error('The installer needs Inno Setup: winget install JRSoftware.InnoSetup')
+  return found
+}

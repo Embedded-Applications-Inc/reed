@@ -1,7 +1,7 @@
 import 'katex/dist/katex.min.css'
 import { createEditor } from '../editor/editor.ts'
 import { imageUrl } from '../shared/images.ts'
-import type { FileHost, HostCommand, LoadedDocument, SaveResult } from '../shared/fileHost.ts'
+import type { ExportKind, FileHost, HostCommand, LoadedDocument, SaveResult } from '../shared/fileHost.ts'
 import type { TextFormat } from '../shared/textFormat.ts'
 import { countWords } from '../shared/wordCount.ts'
 import { OutlinePanel } from './outlinePanel.ts'
@@ -32,6 +32,7 @@ const sourceView = element('source-view')
 
 let dirty = false
 let imageBase = ''
+let documentName = ''
 let recoveryTimer: number | undefined
 let detailsTimer: number | undefined
 
@@ -99,6 +100,7 @@ function showFormat(format: TextFormat): void {
 
 function showDocument(loaded: LoadedDocument): void {
   imageBase = loaded.imageBase
+  documentName = loaded.name
   editor.show(loaded.text, loaded.savedText)
   dirty = loaded.text !== loaded.savedText
   host.setDirty(dirty)
@@ -123,6 +125,7 @@ async function save(chooseName: boolean): Promise<SaveResult> {
     setDirty(stillDirty)
     scheduleRecoveryCopy()
     showFormat(result.format)
+    documentName = result.name
     if (result.imageBase !== imageBase) {
       imageBase = result.imageBase
       editor.refreshImages()
@@ -132,6 +135,40 @@ async function save(chooseName: boolean): Promise<SaveResult> {
   }
   return result
 }
+
+let exporting = false
+
+async function exportAs(kind: ExportKind): Promise<void> {
+  if (exporting) return
+  exporting = true
+  saveState.textContent = 'Exporting…'
+  let done: string | null = null
+  try {
+    const { exportPage } = await import('../editor/export/page.ts')
+    const { html, mistakes } = await exportPage(editor.text(), {
+      name: documentName,
+      imageUrl: (source) => imageUrl(imageBase, source),
+      forPaper: kind === 'pdf',
+    })
+    const result = await host.exportAs(kind, html)
+    if (result.status === 'saved') {
+      done = `Exported ${result.name}`
+      const problems = [
+        mistakes > 0 && count(mistakes, 'formula or diagram has a mistake, so its source is shown.', 'formulas or diagrams have mistakes, so their source is shown.'),
+        result.missing > 0 && count(result.missing, 'image was not found.', 'images were not found.'),
+      ].filter((problem) => problem !== false)
+      if (problems.length > 0) showNotice(`Exported ${result.name}. ${problems.join(' ')}`)
+    }
+  } catch (error) {
+    console.error(error)
+    showNotice('Reed could not export this document.')
+  } finally {
+    exporting = false
+    saveState.textContent = done ?? (dirty ? 'Unsaved changes' : '')
+  }
+}
+
+const count = (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`
 
 host.onDocument(showDocument)
 
@@ -145,6 +182,10 @@ function run(command: HostCommand): void {
       return void save(false).then((result) => {
         if (result.status === 'saved') host.close()
       })
+    case 'exportHtml':
+      return void exportAs('html')
+    case 'exportPdf':
+      return void exportAs('pdf')
     case 'outline':
       outline.toggle()
       return showDetails()

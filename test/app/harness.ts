@@ -7,7 +7,10 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 
 const root = resolve(import.meta.dirname, '../..')
-const executablePath = createRequire(import.meta.url)('electron') as unknown as string
+/** A packed Reed to test instead of the built files, made by `node scripts/package.mjs --for-tests`. */
+const packed = process.env['REED_APP']
+const executablePath = packed ? resolve(root, packed) : (createRequire(import.meta.url)('electron') as unknown as string)
+const before = packed ? [] : [root]
 const isMac = process.platform === 'darwin'
 
 interface DialogLog {
@@ -50,7 +53,7 @@ export class Reed {
   }
 
   async start(...files: string[]): Promise<Page> {
-    this.app = await _electron.launch({ executablePath, args: [root, ...files], env: this.environment, colorScheme: null })
+    this.app = await _electron.launch({ executablePath, args: [...before, ...files], env: this.environment, colorScheme: null })
     this.#pid = await this.app.evaluate(() => process.pid)
     await this.app.evaluate(({ dialog }) => {
       const log: DialogLog = { answers: [], savePath: null, asked: [] }
@@ -77,7 +80,7 @@ export class Reed {
 
   /** Starts Reed again while it is running, as double-clicking a file does. */
   async startAgain(...files: string[]): Promise<void> {
-    await new Promise((done) => spawn(executablePath, [root, ...files], { env: this.environment }).once('exit', done))
+    await new Promise((done) => spawn(executablePath, [...before, ...files], { env: this.environment }).once('exit', done))
   }
 
   async answer(...answers: number[]): Promise<void> {

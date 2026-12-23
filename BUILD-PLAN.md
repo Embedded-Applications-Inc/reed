@@ -113,14 +113,28 @@ Still to do by hand before step 3:
 
 ## Step 5: export and packaging
 
-- [ ] Export to a single HTML file, with math and diagrams included
-- [ ] Export to PDF, avoiding page breaks inside diagrams and tables
-- [ ] App icon
-- [ ] Windows installer and portable zip, with Reed offered as an app for `.md` files
-- [ ] Linux and macOS packages, each built on its own system
-- [ ] A `.release.json`, so Reed can be released with Sprig's Build button
+- [x] Export to a single HTML file, with math and diagrams included
+- [x] Export to PDF, avoiding page breaks inside diagrams and tables
+- [x] App icon
+- [x] Windows installer and portable zip, with Reed offered as an app for `.md` files
+- [ ] Linux and macOS packages, each built on its own system. The scripts are written but not run there yet
+- [x] A `.release.json`, so Reed can be released with Sprig's Build button
 
 **Check:** install on a clean Windows PC with the network off, open a file by double-click, and export it.
+
+**Built 23 December 2026.** What was settled on the way:
+
+- Export uses the editor's own parser, so a document reads the same in both. Line breaks are kept as they look in Reed.
+- An exported page allows no scripts, and shows only its own images and those from the web. The hidden window that prints PDFs cannot run scripts either.
+- PDF speed is Chromium's: about 2 seconds for 100 pages and 15 for 400, on this PC.
+- Packing follows Sprig: one script, and Inno Setup for the installer. It works in the temporary folder, because Typora opens and locks an app's files if it has their folder open.
+- Windows does not let an installer choose what opens `.md` files. It offers Reed, and you pick it once.
+- `node scripts/package.mjs --for-tests` makes a packed Reed that the app tests can drive.
+
+Still to do by hand:
+
+- [ ] Install on a PC that never had Reed, and choose it for `.md` files
+- [ ] Build and try the Linux package on Linux, and the macOS one on a Mac
 
 ## Open questions
 

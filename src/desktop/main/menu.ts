@@ -43,6 +43,13 @@ export function buildMenu(actions: MenuActions, recent: readonly string[], theme
         separator,
         { id: 'save', label: '&Save', accelerator: 'CmdOrCtrl+S', click: command('save') },
         { id: 'saveAs', label: 'Save &As…', accelerator: 'CmdOrCtrl+Shift+S', click: command('saveAs') },
+        {
+          label: '&Export',
+          submenu: [
+            { id: 'exportPdf', label: '&PDF…', click: command('exportPdf') },
+            { id: 'exportHtml', label: '&HTML…', click: command('exportHtml') },
+          ],
+        },
         separator,
         { label: '&Close Window', role: 'close' },
         ...(mac ? [] : [{ label: 'E&xit', role: 'quit' } as const]),

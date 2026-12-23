@@ -16,13 +16,14 @@ export function linkTarget(state: EditorState, node: SyntaxNode): string | null 
 
 export function targetOf(node: SyntaxNode, source: LinkSource): string | null {
   if (node.name === 'URL') return withScheme(clean(source.read(node.from, node.to)))
-  const url = node.getChild('URL')
+  const marks = node.getChildren('LinkMark')
+  const [open, close] = marks
+  // The text of a link can look like an address too.
+  const url = node.getChildren('URL').find(({ from }) => node.name === 'Autolink' || !close || from >= close.to)
   if (url) {
     const target = clean(source.read(url.from, url.to))
     return node.name === 'Autolink' ? withScheme(target) : target
   }
-  const marks = node.getChildren('LinkMark')
-  const [open, close] = marks
   if (!open || !close) return null
   // `[text]()` has a place for an address but none in it.
   if (marks.length > 2 && source.read(close.to, close.to + 1) === '(') return null
@@ -32,30 +33,37 @@ export function targetOf(node: SyntaxNode, source: LinkSource): string | null {
 }
 
 export function reference(state: EditorState, name: string): string | null {
-  return references(state).get(normalize(name)) ?? null
+  return references(state).get(name) ?? null
 }
 
-const referenceCache = new WeakMap<Tree, Map<string, string>>()
+const referenceCache = new WeakMap<Tree, ReferenceMap>()
+
+function references(state: EditorState): ReferenceMap {
+  const tree = syntaxTree(state)
+  let known = referenceCache.get(tree)
+  if (!known) referenceCache.set(tree, (known = findReferences(tree, (from, to) => state.sliceDoc(from, to))))
+  return known
+}
+
+interface ReferenceMap {
+  get(name: string): string | undefined
+}
 
 /** Addresses defined as `[name]: address`. */
-function references(state: EditorState): Map<string, string> {
-  const tree = syntaxTree(state)
-  const known = referenceCache.get(tree)
-  if (known) return known
+export function findReferences(tree: Tree, read: LinkSource['read']): ReferenceMap {
   const found = new Map<string, string>()
   tree.iterate({
     enter(ref) {
       if (ref.name === 'LinkReference') {
         const label = ref.node.getChild('LinkLabel')
         const url = ref.node.getChild('URL')
-        const name = label && normalize(state.sliceDoc(label.from + 1, label.to - 1))
-        if (name && url && !found.has(name)) found.set(name, clean(state.sliceDoc(url.from, url.to)))
+        const name = label && normalize(read(label.from + 1, label.to - 1))
+        if (name && url && !found.has(name)) found.set(name, clean(read(url.from, url.to)))
       }
       return ['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem'].includes(ref.name)
     },
   })
-  referenceCache.set(tree, found)
-  return found
+  return { get: (name) => found.get(normalize(name)) }
 }
 
 /** Where the heading for a `#name` link starts, or null. */
@@ -81,7 +89,7 @@ export function headingPosition(state: EditorState, anchor: string): number | nu
 }
 
 /** The same names GitHub gives headings. */
-function slug(heading: string): string {
+export function slug(heading: string): string {
   return heading
     .replace(/^\s*#+\s+|\s+#+\s*$|\n\s*(=+|-+)\s*$/g, '')
     .replace(/!?\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, '$1')

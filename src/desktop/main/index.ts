@@ -16,7 +16,7 @@ import { CHANNELS } from '../channels.ts'
 import { filesFromArguments } from './args.ts'
 import { DocumentWindow, MARKDOWN_FILTERS, type WindowServices } from './documentWindow.ts'
 import { describeError, readDocument } from './files.ts'
-import { registerImageScheme, serveImages } from './images.ts'
+import { registerSchemes, serveImages } from './images.ts'
 import { linkAction } from './localLinks.ts'
 import { buildMenu } from './menu.ts'
 import { RecentFiles, RecoveryStore, samePath, Settings } from './store.ts'
@@ -24,8 +24,10 @@ import { RecentFiles, RecoveryStore, samePath, Settings } from './store.ts'
 // Lets the tests, or a second copy of Reed, keep separate settings.
 const dataFolderOverride = process.env['REED_DATA_DIR']
 if (dataFolderOverride) app.setPath('userData', dataFolderOverride)
+// Reed under development can then run next to an installed Reed, and leaves its files alone.
+else if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} (development)`)
 
-registerImageScheme()
+registerSchemes()
 
 const documents = new Set<DocumentWindow>()
 const openAtStart: string[] = []
@@ -233,6 +235,10 @@ function listen(): void {
       return result
     })
   }
+  ipcMain.handle(CHANNELS.exportAs, (event, kind: unknown, html: unknown) => {
+    if (kind !== 'html' && kind !== 'pdf') throw new TypeError('Unknown format')
+    return required(event).exportAs(kind, requireText(html))
+  })
   ipcMain.on(CHANNELS.openLink, (event, target: unknown) => {
     const from = sender(event)
     if (from && typeof target === 'string') followLink(target, from).catch((error: unknown) => console.error('Could not open a link', error))

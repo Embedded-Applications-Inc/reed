@@ -9,7 +9,7 @@ import { InlineMathWidget } from './mathWidgets.ts'
 import { ImageWidget } from './widgets.ts'
 
 /** Reads any text as one paragraph. */
-const inlineParser = markdownParser.configure([
+export const inlineParser = markdownParser.configure([
   GFM,
   math,
   {

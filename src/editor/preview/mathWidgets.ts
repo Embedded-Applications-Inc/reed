@@ -2,11 +2,13 @@ import { WidgetType } from '@codemirror/view'
 import katex from 'katex'
 import { belowStyle } from './diagramWidget.ts'
 
+/** `trust` stays off, so a formula cannot load images or make links. `maxSize` limits lengths to 100 em. */
+export const MATH_OPTIONS = { throwOnError: true, strict: 'ignore', trust: false, maxSize: 100 } as const
+
 /** Draws a formula, or returns why it cannot. */
 function drawMath(source: string, holder: HTMLElement, displayMode: boolean): string | null {
   try {
-    // `trust` stays off, so a formula cannot load images or make links. `maxSize` limits lengths to 100 em.
-    katex.render(source, holder, { displayMode, throwOnError: true, strict: 'ignore', trust: false, maxSize: 100 })
+    katex.render(source, holder, { ...MATH_OPTIONS, displayMode })
     return null
   } catch (error) {
     const { rawMessage } = error as { rawMessage?: string }

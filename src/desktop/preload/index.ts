@@ -16,6 +16,7 @@ const host: FileHost = {
   },
   save: (text) => ipcRenderer.invoke(CHANNELS.save, text),
   saveAs: (text) => ipcRenderer.invoke(CHANNELS.saveAs, text),
+  exportAs: (kind, html) => ipcRenderer.invoke(CHANNELS.exportAs, kind, html),
   openDropped: (files) => {
     const paths = files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== '')
     if (paths.length > 0) ipcRenderer.send(CHANNELS.openDropped, paths)
