@@ -4,6 +4,7 @@ export const CHANNELS = {
   save: 'document:save',
   saveAs: 'document:save-as',
   openDropped: 'document:open-dropped',
+  openLink: 'document:open-link',
   setDirty: 'document:set-dirty',
   keepRecoveryCopy: 'document:keep-recovery-copy',
   close: 'window:close',

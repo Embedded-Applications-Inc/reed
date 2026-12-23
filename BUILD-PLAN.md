@@ -24,7 +24,7 @@ I tried the editor and math libraries in a scratch folder before writing this:
 - **Large files are workable.** A 0.85 MB document parsed in 0.44 seconds, and the editor can parse in the background.
 - **Mermaid is 2.7 MB** as a single file, so it loads only when needed.
 
-Not tried yet: drawing a Mermaid diagram, and how hidden syntax feels while typing.
+Not tried yet: drawing a Mermaid diagram.
 
 ## Step 1: shell and files
 
@@ -49,18 +49,28 @@ Not tried yet: drawing a Mermaid diagram, and how hidden syntax feels while typi
 
 Do this in order, since each item builds on the one before:
 
-- [ ] The reveal rule: syntax shows when the cursor or selection touches that element, and hides otherwise
-- [ ] Bold, italic, strikethrough, inline code
-- [ ] Headings, quotes, rules
-- [ ] Links: `Ctrl+click` opens them in the browser
-- [ ] Lists and clickable task boxes; Enter continues a list, Tab indents it
-- [ ] Images, including relative paths, with a placeholder when missing
-- [ ] Code blocks with syntax highlighting
-- [ ] Formatting keys: `Ctrl+B`, `Ctrl+I`, `Ctrl+K`, `Ctrl+1` to `Ctrl+6`
+- [x] The reveal rule:
+  - bold, links, code and other parts of a line show their source when the cursor, or either end of a selection, touches them
+  - markers at the start of a line (`#`, `-`, `>`) show only when the cursor moves into them, with Left or Home from the start of the text
+  - nothing changes while the mouse button is down, so a drag selects what the pointer is on
+- [x] Bold, italic, strikethrough, inline code
+- [x] Headings, quotes, rules
+- [x] Links: `Ctrl+click` opens them in the browser
+- [x] Lists and clickable task boxes; Enter continues a list, Tab indents it
+- [x] Images, including relative paths, with a placeholder when missing
+- [x] Code blocks with syntax highlighting
+- [x] Formatting keys: `Ctrl+B`, `Ctrl+I`, `Ctrl+K`, `Ctrl+1` to `Ctrl+6`
 
 **Check:** tests cover the reveal rule, and that arrow keys, selection, copy and undo act on the real text. Then you use it for a day of real notes before step 3. Also open the editor in a phone browser, as the first trial of the web app.
 
 **Decision point:** if in-place editing still feels wrong after a few rounds, the fallback is source and preview side by side, which reuses everything else.
+
+**Built 22 December 2026.** Tests cover the check above, including that no line changes height as the cursor passes through a document.
+
+Still to do by hand before step 3:
+
+- [ ] Use it for a day of real notes
+- [ ] Try typing on a phone: run `npm run phone` and open the "Network" address it prints
 
 ## Step 3: math and Mermaid
 
@@ -82,6 +92,7 @@ Do this in order, since each item builds on the one before:
 - [ ] Source mode (`Ctrl+/`), keeping the cursor in place
 - [ ] Light, dark and system themes; word count in the status bar
 - [ ] Clean up HTML before showing it
+- [ ] Show the settings block some files start with (between `---` lines) as plain text; for now it can look like a rule and a heading
 
 **Check:** this file and PLAN.md read properly in Reed, and typing in a 1 MB document has no visible lag.
 

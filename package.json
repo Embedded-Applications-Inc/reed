@@ -18,15 +18,19 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:app": "electron-vite build && vitest run --project app",
-    "postinstall": "install-electron"
+    "postinstall": "install-electron",
+    "phone": "vite build --config vite.phone.config.ts --logLevel warn && vite preview --config vite.phone.config.ts --host"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
+    "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
     "@types/node": "^24.19.5",
     "electron": "^45.8.2",
     "electron-vite": "^6.0.0",

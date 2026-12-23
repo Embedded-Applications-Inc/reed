@@ -1,4 +1,5 @@
 import { createEditor } from '../editor/editor.ts'
+import { imageUrl } from '../shared/images.ts'
 import type { FileHost, LoadedDocument, SaveResult } from '../shared/fileHost.ts'
 import type { TextFormat } from '../shared/textFormat.ts'
 
@@ -23,6 +24,7 @@ const saveState = element('save-state')
 const lineEnding = element('line-ending')
 
 let dirty = false
+let imageBase = ''
 let recoveryTimer: number | undefined
 
 const editor = createEditor({
@@ -31,6 +33,8 @@ const editor = createEditor({
     setDirty(nowDirty)
     scheduleRecoveryCopy()
   },
+  onOpenLink: (target) => host.openLink(target),
+  imageUrl: (source) => imageUrl(imageBase, source),
 })
 
 function setDirty(nowDirty: boolean): void {
@@ -62,6 +66,7 @@ function showFormat(format: TextFormat): void {
 }
 
 function showDocument(loaded: LoadedDocument): void {
+  imageBase = loaded.imageBase
   editor.show(loaded.text, loaded.savedText)
   dirty = loaded.text !== loaded.savedText
   host.setDirty(dirty)
@@ -86,6 +91,10 @@ async function save(chooseName: boolean): Promise<SaveResult> {
     setDirty(stillDirty)
     scheduleRecoveryCopy()
     showFormat(result.format)
+    if (result.imageBase !== imageBase) {
+      imageBase = result.imageBase
+      editor.refreshImages()
+    }
     if (!result.format.mixedLineEndings) showNotice(null)
     if (!stillDirty) saveState.textContent = 'Saved'
   }
@@ -103,10 +112,8 @@ host.onCommand((command) => {
       return void save(false).then((result) => {
         if (result.status === 'saved') host.close()
       })
-    case 'undo':
-      return editor.undo()
-    case 'redo':
-      return editor.redo()
+    default:
+      return editor.run(command)
   }
 })
 element('notice-close').addEventListener('click', () => {

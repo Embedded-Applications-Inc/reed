@@ -66,6 +66,24 @@ export function buildMenu(actions: MenuActions, recent: readonly string[]): Menu
       ],
     },
     {
+      label: 'F&ormat',
+      submenu: [
+        { id: 'bold', label: '&Bold', accelerator: 'CmdOrCtrl+B', ...shownOnly, click: command('bold') },
+        { id: 'italic', label: '&Italic', accelerator: 'CmdOrCtrl+I', ...shownOnly, click: command('italic') },
+        { id: 'strikethrough', label: '&Strikethrough', click: command('strikethrough') },
+        { id: 'code', label: '&Code', click: command('code') },
+        { id: 'link', label: '&Link', accelerator: 'CmdOrCtrl+K', ...shownOnly, click: command('link') },
+        separator,
+        ...([1, 2, 3, 4, 5, 6] as const).map((level) => ({
+          id: `heading${level}`,
+          label: `Heading &${level}`,
+          accelerator: `CmdOrCtrl+${level}`,
+          ...shownOnly,
+          click: command(`heading${level}`),
+        })),
+      ],
+    },
+    {
       label: '&View',
       submenu: [
         { role: 'resetZoom' },

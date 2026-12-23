@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { basename, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, screen, type MessageBoxOptions, type Rectangle } from 'electron'
 import type { HostCommand, LoadedDocument, SaveResult } from '../../shared/fileHost.ts'
+import { IMAGE_SCHEME } from './images.ts'
 import { defaultFormat, encodeText, type TextFormat } from '../../shared/textFormat.ts'
 import { CHANNELS } from '../channels.ts'
 import { describeError, hashBytes, hashOnDisk, writeSafely, type FileOnDisk } from './files.ts'
@@ -42,6 +43,8 @@ export class DocumentWindow {
   readonly window: BrowserWindow
   readonly #services: WindowServices
   #recoveryId = randomUUID() as string
+  /** Names this window's folder in image addresses. New for each folder, so the page never reuses an old picture. */
+  #imageToken = randomUUID() as string
   #state = blankState()
   #dirty = false
   #closeConfirmed = false
@@ -107,6 +110,10 @@ export class DocumentWindow {
     return this.#state.path === null && !this.#dirty
   }
 
+  get imageToken(): string {
+    return this.#imageToken
+  }
+
   get name(): string {
     return this.#state.path === null ? 'Untitled' : basename(this.#state.path)
   }
@@ -147,7 +154,7 @@ export class DocumentWindow {
 
   document(): LoadedDocument {
     const { text, savedText, format, recovered } = this.#state
-    return { name: this.name, text, savedText, format, recovered }
+    return { name: this.name, text, savedText, format, recovered, imageBase: this.#imageBase }
   }
 
   setDirty(dirty: boolean): void {
@@ -201,6 +208,7 @@ export class DocumentWindow {
 
       const bytes = this.#encode(text)
       await writeSafely(target, bytes)
+      if (target !== this.#state.path) this.#imageToken = randomUUID()
       const keepsExactBytes = bytes === this.#state.exactBytes
       this.#state = {
         path: target,
@@ -226,7 +234,11 @@ export class DocumentWindow {
   }
 
   #savedResult(): SaveResult {
-    return { status: 'saved', name: this.name, format: this.#state.format }
+    return { status: 'saved', name: this.name, format: this.#state.format, imageBase: this.#imageBase }
+  }
+
+  get #imageBase(): string {
+    return `${IMAGE_SCHEME}://${this.#imageToken}/`
   }
 
   async #chooseName(): Promise<string | null> {
@@ -247,6 +259,7 @@ export class DocumentWindow {
   }
 
   #replace(state: DocumentState): void {
+    this.#imageToken = randomUUID()
     this.#state = state
     this.#dirty = state.text !== state.savedText
     this.#updateTitle()

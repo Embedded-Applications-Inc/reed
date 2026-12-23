@@ -20,6 +20,7 @@ const host: FileHost = {
     const paths = files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== '')
     if (paths.length > 0) ipcRenderer.send(CHANNELS.openDropped, paths)
   },
+  openLink: (target) => ipcRenderer.send(CHANNELS.openLink, target),
   setDirty: (dirty) => ipcRenderer.send(CHANNELS.setDirty, dirty),
   keepRecoveryCopy: (text) => ipcRenderer.send(CHANNELS.keepRecoveryCopy, text),
   close: () => ipcRenderer.send(CHANNELS.close),

@@ -13,7 +13,7 @@ Things not settled yet. When one is answered, move it to **Settled** with the da
 
 **Trials**
 
-- [ ] Editor in a phone browser: typing, selection, backspace next to rendered math
+- [ ] Editor in a phone browser: typing, selection, backspace next to rendered items. Ready to try with `npm run phone`
 - [ ] Chrome on Android: open a file and save back to it, since sources disagree on whether that works
 
 If saving files on phones turns out to be too limited, look again at Capacitor or Tauri.

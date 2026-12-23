@@ -4,6 +4,7 @@
  * The desktop app implements it through Electron. A web app can supply its own version,
  * so nothing in `src/editor` or `src/ui` may assume Electron.
  */
+import type { EditorCommand } from '../editor/editor.ts'
 import type { TextFormat } from './textFormat.ts'
 
 export interface LoadedDocument {
@@ -14,14 +15,16 @@ export interface LoadedDocument {
   format: TextFormat
   /** `text` came from a recovery copy. */
   recovered: boolean
+  /** Goes before an image's encoded address to load a file next to the document. */
+  imageBase: string
 }
 
 export type SaveResult =
-  | { status: 'saved'; name: string; format: TextFormat }
+  | { status: 'saved'; name: string; format: TextFormat; imageBase: string }
   | { status: 'cancelled' }
   | { status: 'failed' }
 
-export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | 'undo' | 'redo'
+export type HostCommand = 'save' | 'saveAs' | 'saveAndClose' | EditorCommand
 
 export interface FileHost {
   /** The document this window should show. */
@@ -36,6 +39,8 @@ export interface FileHost {
   saveAs(text: string): Promise<SaveResult>
   /** Opens files that were dropped on the window. */
   openDropped(files: File[]): void
+  /** Follows a link the user clicked: a web address, or a file next to the document. */
+  openLink(target: string): void
   setDirty(dirty: boolean): void
   /** Keeps a copy of unsaved text, so a crash does not lose it. */
   keepRecoveryCopy(text: string): void

@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 
@@ -40,6 +40,7 @@ export class Reed {
   }
 
   async write(name: string, content: string | Uint8Array): Promise<string> {
+    await mkdir(dirname(this.file(name)), { recursive: true })
     await writeFile(this.file(name), content)
     return this.file(name)
   }

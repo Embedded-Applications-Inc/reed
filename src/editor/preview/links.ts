@@ -1,0 +1,99 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import type { EditorState } from '@codemirror/state'
+import type { SyntaxNode, Tree } from '@lezer/common'
+
+/** The address a link, image or bare web address points to, or null if it is only text in brackets. */
+export function linkTarget(state: EditorState, node: SyntaxNode): string | null {
+  if (node.name === 'URL') return withScheme(clean(state.sliceDoc(node.from, node.to)))
+  const url = node.getChild('URL')
+  if (url) {
+    const target = clean(state.sliceDoc(url.from, url.to))
+    return node.name === 'Autolink' ? withScheme(target) : target
+  }
+  const marks = node.getChildren('LinkMark')
+  const [open, close] = marks
+  if (!open || !close) return null
+  // `[text]()` has a place for an address but none in it.
+  if (marks.length > 2 && state.sliceDoc(close.to, close.to + 1) === '(') return null
+  const label = node.getChild('LinkLabel')
+  const named = label && label.to - label.from > 2 ? state.sliceDoc(label.from + 1, label.to - 1) : state.sliceDoc(open.to, close.from)
+  return references(state).get(normalize(named)) ?? null
+}
+
+const referenceCache = new WeakMap<Tree, Map<string, string>>()
+
+/** Addresses defined as `[name]: address`. */
+function references(state: EditorState): Map<string, string> {
+  const tree = syntaxTree(state)
+  const known = referenceCache.get(tree)
+  if (known) return known
+  const found = new Map<string, string>()
+  tree.iterate({
+    enter(ref) {
+      if (ref.name === 'LinkReference') {
+        const label = ref.node.getChild('LinkLabel')
+        const url = ref.node.getChild('URL')
+        const name = label && normalize(state.sliceDoc(label.from + 1, label.to - 1))
+        if (name && url && !found.has(name)) found.set(name, clean(state.sliceDoc(url.from, url.to)))
+      }
+      return ['Document', 'Blockquote', 'BulletList', 'OrderedList', 'ListItem'].includes(ref.name)
+    },
+  })
+  referenceCache.set(tree, found)
+  return found
+}
+
+/** Where the heading for a `#name` link starts, or null. */
+export function headingPosition(state: EditorState, anchor: string): number | null {
+  const wanted = safeDecode(anchor.replace(/^#/, '')).toLowerCase()
+  const tree = ensureSyntaxTree(state, state.doc.length, 500) ?? syntaxTree(state)
+  const seen = new Map<string, number>()
+  let position: number | null = null
+  tree.iterate({
+    enter(ref) {
+      if (position !== null) return false
+      if (/^(ATX|Setext)Heading/.test(ref.name)) {
+        const base = slug(state.sliceDoc(ref.from, ref.to))
+        const count = seen.get(base) ?? 0
+        seen.set(base, count + 1)
+        if ((count === 0 ? base : `${base}-${count}`) === wanted) position = ref.from
+        return false
+      }
+      return undefined
+    },
+  })
+  return position
+}
+
+/** The same names GitHub gives headings. */
+function slug(heading: string): string {
+  return heading
+    .replace(/^\s*#+\s+|\s+#+\s*$|\n\s*(=+|-+)\s*$/g, '')
+    .replace(/!?\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, '$1')
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '')
+    .replaceAll(' ', '-')
+}
+
+function clean(raw: string): string {
+  const inner = raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw
+  return inner.replace(/\\([!-/:-@[-`{-~])/g, '$1').replaceAll('&amp;', '&')
+}
+
+function withScheme(address: string): string {
+  if (/^[a-z][a-z\d+.-]*:/i.test(address)) return address
+  return address.includes('@') && !address.includes('/') ? `mailto:${address}` : `https://${address}`
+}
+
+function normalize(label: string): string {
+  return label.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+export function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}

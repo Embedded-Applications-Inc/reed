@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   session,
+  shell,
   type BaseWindow,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
@@ -14,12 +15,16 @@ import { CHANNELS } from '../channels.ts'
 import { filesFromArguments } from './args.ts'
 import { DocumentWindow, MARKDOWN_FILTERS, type WindowServices } from './documentWindow.ts'
 import { describeError, readDocument } from './files.ts'
+import { registerImageScheme, serveImages } from './images.ts'
+import { linkAction } from './localLinks.ts'
 import { buildMenu } from './menu.ts'
 import { RecentFiles, RecoveryStore, samePath } from './store.ts'
 
 // Lets the tests, or a second copy of Reed, keep separate settings.
 const dataFolderOverride = process.env['REED_DATA_DIR']
 if (dataFolderOverride) app.setPath('userData', dataFolderOverride)
+
+registerImageScheme()
 
 const documents = new Set<DocumentWindow>()
 const openAtStart: string[] = []
@@ -84,6 +89,7 @@ async function start(): Promise<void> {
 
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, decide) => decide(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
+  serveImages((token) => [...documents].find((open) => open.imageToken === token))
   listen()
   refreshMenu()
 
@@ -156,6 +162,22 @@ async function restoreRecovered(): Promise<void> {
   }
 }
 
+async function followLink(target: string, from: DocumentWindow): Promise<void> {
+  const action = linkAction(target, from.path)
+  if (action?.open === 'web') await shell.openExternal(action.url)
+  // Always in a window of its own, so a document cannot replace what is in this one.
+  else if (action?.open === 'document') await openFile(action.path)
+  else if (action?.open === 'folder') shell.showItemInFolder(action.path)
+  else {
+    await dialog.showMessageBox(from.window, {
+      type: 'info',
+      title: 'Reed',
+      message: 'Reed cannot open this link.',
+      detail: from.path === null ? `${target}\n\nSave this document first if the link is to a file next to it.` : target,
+    })
+  }
+}
+
 function refreshMenu(): void {
   const menu = buildMenu(
     {
@@ -198,6 +220,10 @@ function listen(): void {
       return result
     })
   }
+  ipcMain.on(CHANNELS.openLink, (event, target: unknown) => {
+    const from = sender(event)
+    if (from && typeof target === 'string') followLink(target, from).catch((error: unknown) => console.error('Could not open a link', error))
+  })
   ipcMain.on(CHANNELS.setDirty, (event, dirty: unknown) => sender(event)?.setDirty(dirty === true))
   ipcMain.on(CHANNELS.keepRecoveryCopy, (event, text: unknown) => {
     if (typeof text === 'string') sender(event)?.keepRecoveryCopy(text)
