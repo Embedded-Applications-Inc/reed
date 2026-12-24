@@ -21,7 +21,13 @@ Your files stay plain Markdown. Reed never reformats a document when it opens or
 
 ## Install
 
-Download the latest version from [Releases](https://github.com/Embedded-Applications-Inc/reed/releases).
+**Windows:** download the installer from [Releases](https://github.com/Embedded-Applications-Inc/reed/releases) and run it.
+
+**Linux:** paste this into a terminal. Run it again to update.
+
+```bash
+wget -qO- https://raw.githubusercontent.com/Embedded-Applications-Inc/reed/main/install-linux.sh | bash
+```
 
 ## Build from source
 
