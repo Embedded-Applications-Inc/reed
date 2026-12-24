@@ -60,14 +60,20 @@ jobs:
       - name: Test the packed app
         run: |
           # The last line it prints is "Built <program>".
-          REED_APP=$(node scripts/package.mjs --for-tests | tee /dev/stderr | sed -n 's/^Built //p' | tail -1)
+          node scripts/package.mjs --for-tests | tee build.log
+          REED_APP=$(sed -n 's/^Built //p' build.log | tail -1)
           export REED_APP
+          # One at a time, because these machines are slow and some tests depend on time.
+          tests='npx vitest run --project app --maxWorkers 1'
           if [ "$RUNNER_OS" = Linux ]; then
             # The test copy has no AppArmor profile, which Ubuntu wants for the app's sandbox.
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            xvfb-run --auto-servernum npx vitest run --project app
+            sudo apt-get update
+            sudo apt-get install -y xdotool
+            # The virtual screen's own pointer starts over the window, where it interrupts dragging.
+            xvfb-run --auto-servernum bash -c "xdotool mousemove 0 0 && $tests"
           else
-            npx vitest run --project app
+            $tests
           fi
 
   linux:

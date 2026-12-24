@@ -22,7 +22,12 @@ it('draws every kind in the sample document, and names what is wrong with its tw
     const kinds = await pictures(page).evaluateAll((all) => all.map((one) => one.getAttribute('aria-roledescription') ?? ''))
     for (const kind of kinds) drawn.add(kind)
     for (const problem of await problems(page)) wrong.add(problem)
-    await page.locator('.cm-scroller').evaluate((element) => (element.scrollTop += 300))
+    await page.locator('.cm-scroller').evaluate((element) => {
+      const before = element.scrollTop
+      element.scrollTop += 300
+      // From the top again, for what a slow computer had not drawn yet when it went past.
+      if (element.scrollTop === before) element.scrollTop = 0
+    })
     return `${drawn.size} drawn, ${wrong.size} wrong`
   }, { timeout: 15_000 }).toBe('10 drawn, 4 wrong')
   // In any order, because each is reported when it is ready.

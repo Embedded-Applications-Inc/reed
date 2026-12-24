@@ -128,8 +128,9 @@ it('shows pictures next to the document, and says when one is missing', async ()
     'Image not found: secret.txt',
     'Image not found: //evil.invalid/share/a.png',
   ])
-  const widths = await page.locator('.reed-image img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth))
-  expect(widths).toEqual([1, 1])
+  const widths = (): Promise<number[]> =>
+    page.locator('.reed-image img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth))
+  await expect.poll(widths).toEqual([1, 1])
 })
 
 it('follows links with Ctrl+click only', async () => {

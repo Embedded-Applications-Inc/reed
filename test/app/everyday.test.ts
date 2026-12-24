@@ -114,9 +114,9 @@ it('lists the headings, follows the cursor and goes to the one clicked', async (
   await reed.close(page)
   await reed.exited()
   const again = await reed.start()
-  expect(await again.locator('#outline').isVisible()).toBe(true)
+  await expect.poll(() => again.locator('#outline').isVisible()).toBe(true)
   await reed.menu('outline', again)
-  expect(await again.locator('#outline').isVisible()).toBe(false)
+  await expect.poll(() => again.locator('#outline').isVisible()).toBe(false)
 }, 40_000)
 
 it('counts words, also in the selection', async () => {
