@@ -18,6 +18,8 @@ export default defineConfig({
     root: at('src/ui'),
     build: {
       outDir: at('out/ui'),
+      // The licenses of the libraries built into the page, which ask to be passed on with it.
+      license: { fileName: 'third-party-licenses.md' },
       // The page may only load fonts from files, so small ones must not be put into the CSS.
       assetsInlineLimit: 0,
       rolldownOptions: { input: at('src/ui/index.html') },
