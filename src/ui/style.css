@@ -253,6 +253,12 @@ body {
 
 /* Rendered Markdown. Space is added with padding, because the editor cannot measure margins. */
 
+/* The editor puts these invisible images next to hidden marks. On the baseline, where it has them,
+   they make a heading a pixel taller with some fonts, such as DejaVu Sans on Linux. */
+.cm-editor .cm-widgetBuffer {
+  vertical-align: -0.15em;
+}
+
 .cm-editor .reed-heading {
   padding-top: 0.35em;
   padding-bottom: 0.15em;

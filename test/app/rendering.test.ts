@@ -72,12 +72,18 @@ it('keeps every line at the same height as the cursor passes through', async () 
 
 it('does not move text while the mouse button is down', async () => {
   const page = await reed.start(await reed.write('a.md', 'first\n\nsome **bold** text and more\n'))
-  const box = (await page.locator('.cm-line').nth(2).locator('span', { hasText: 'bold' }).first().boundingBox())!
-  await page.mouse.move(box.x + 4, box.y + box.height / 2)
-  await page.mouse.down()
-  expect(await shown(page)).toContain('some bold text')
-  await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2)
-  expect(await shown(page)).toContain('some bold text')
+  for (let tries = 1; ; tries++) {
+    const box = (await page.locator('.cm-line').nth(2).locator('span', { hasText: 'bold' }).first().boundingBox())!
+    await page.mouse.move(box.x + 4, box.y + box.height / 2)
+    await page.mouse.down()
+    expect(await shown(page)).toContain('some bold text')
+    await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2)
+    expect(await shown(page)).toContain('some bold text')
+    if (tries === 5 || (await page.evaluate(() => getSelection()?.toString())) !== '') break
+    // On a virtual screen, the system's own pointer can report in between that no button is down, which ends the drag.
+    await page.mouse.up()
+    await page.keyboard.press('Control+Home')
+  }
   await page.mouse.up()
   expect(await shown(page)).toContain('some **bold** text')
   await page.keyboard.type('X')
@@ -128,8 +134,9 @@ it('shows pictures next to the document, and says when one is missing', async ()
     'Image not found: secret.txt',
     'Image not found: //evil.invalid/share/a.png',
   ])
-  const widths = await page.locator('.reed-image img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth))
-  expect(widths).toEqual([1, 1])
+  const widths = (): Promise<number[]> =>
+    page.locator('.reed-image img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth))
+  await expect.poll(widths).toEqual([1, 1])
 })
 
 it('follows links with Ctrl+click only', async () => {

@@ -73,15 +73,22 @@ describe('source view', () => {
         const range = getSelection()!.getRangeAt(0)
         return range.getBoundingClientRect().top || (range.startContainer.parentElement?.getBoundingClientRect().top ?? 0)
       })
-    const before = await cursor()
+    // The search has scrolled there when it is in the window and stays put.
+    let before = -1
+    await expect.poll(async () => {
+      const last = before
+      before = await cursor()
+      return before === last && before > 0 && before < 700
+    }).toBe(true)
     await page.keyboard.press(`${modifier}+/`)
     await expect.poll(() => page.locator('#source-view').isVisible()).toBe(true)
     expect(await shown(page)).toContain('Some **bold** text.\n\n| a |')
     expect(await page.locator('.reed-table-view').count()).toBe(0)
-    expect(Math.abs((await cursor()) - before)).toBeLessThan(12)
+    const moved = async (): Promise<number> => Math.abs((await cursor()) - before)
+    await expect.poll(moved).toBeLessThan(12)
     await page.keyboard.press(`${modifier}+/`)
     await expect.poll(() => page.locator('.reed-table-view').count()).toBeGreaterThan(0)
-    expect(Math.abs((await cursor()) - before)).toBeLessThan(12)
+    await expect.poll(moved).toBeLessThan(12)
     expect(await text('#save-state', page)).toBe('')
   })
 
@@ -114,9 +121,9 @@ it('lists the headings, follows the cursor and goes to the one clicked', async (
   await reed.close(page)
   await reed.exited()
   const again = await reed.start()
-  expect(await again.locator('#outline').isVisible()).toBe(true)
+  await expect.poll(() => again.locator('#outline').isVisible()).toBe(true)
   await reed.menu('outline', again)
-  expect(await again.locator('#outline').isVisible()).toBe(false)
+  await expect.poll(() => again.locator('#outline').isVisible()).toBe(false)
 }, 40_000)
 
 it('counts words, also in the selection', async () => {
