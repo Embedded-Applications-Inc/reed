@@ -3,6 +3,7 @@
 #   ~/.local/opt/reed             the app
 #   ~/.local/bin/reed             launcher on your PATH
 #   ~/.local/share/applications   menu entry, which also offers Reed for Markdown files
+# With --yes it also allows Reed's sandbox, on systems that ask for that, without asking first.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PREFIX="${HOME}/.local"
@@ -33,20 +34,33 @@ command -v update-desktop-database >/dev/null && update-desktop-database "${PREF
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "${PREFIX}/share/icons/hicolor" 2>/dev/null || true
 echo "Reed is installed. Start it from your app menu, or run: reed [file.md]"
 
-# Recent Ubuntu versions keep apps outside the system folders from using the sandbox that Reed needs.
+# Recent Ubuntu versions keep apps outside the system folders from using the sandbox that Reed needs,
+# until an AppArmor profile allows it. That is the one step that needs sudo.
 if [[ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" == 1 ]]; then
-  cat <<EOF
-
-This system restricts sandboxed apps. The .deb package sets this up for you; with this
-install, if Reed does not start, allow it once with:
-
-  sudo tee /etc/apparmor.d/reed >/dev/null <<'PROFILE'
+  PROFILE="/etc/apparmor.d/reed-$(id -un)"
+  allow() {
+    sudo tee "$PROFILE" >/dev/null <<EOF && sudo apparmor_parser -r "$PROFILE"
+# Written by Reed's install.sh and removed by its uninstall.sh.
 abi <abi/4.0>,
 include <tunables/global>
-profile reed "${APP_DIR}/reed" flags=(unconfined) {
+profile reed-$(id -un) "${APP_DIR}/reed" flags=(unconfined) {
   userns,
 }
-PROFILE
-  sudo apparmor_parser -r /etc/apparmor.d/reed
 EOF
+  }
+
+  echo
+  echo "This system blocks sandboxed apps in your home folder until you allow them, and Reed is one."
+  answer=n
+  if [[ "${1:-}" == --yes ]]; then
+    answer=y
+  elif { : >/dev/tty; } 2>/dev/null; then
+    read -r -p "Allow Reed now? This asks for your password. [Y/n] " answer </dev/tty || answer=n
+  fi
+  if [[ "$answer" =~ ^([Yy].*)?$ ]] && allow; then
+    echo "Allowed. Reed is ready."
+  else
+    echo "Reed will not start until you do. To allow it, install it again and answer yes."
+    echo "Or install the .deb package instead, which needs no extra step."
+  fi
 fi

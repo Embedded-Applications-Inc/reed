@@ -10,10 +10,21 @@ Download the file for your system from [Releases](https://github.com/Embedded-Ap
 | --- | --- | --- |
 | Windows | `reed-<version>-windows-x64-setup.exe` | Run it. It installs for you alone or for all users |
 | Windows | `reed-<version>-windows-x64.zip` | Unzip anywhere and run `Reed.exe` |
+| Linux | None | Run the command below. It downloads the right package, checks it and installs it |
 | Linux (Debian, Ubuntu) | `reed-<version>-linux-x64.deb` | `sudo apt install ./reed-<version>-linux-x64.deb`. It installs for all users and lets Reed use its sandbox on recent Ubuntu |
-| Linux | `reed-<version>-linux-x64.tar.gz` | Extract it and run `install.sh`. It installs for you alone, without `sudo` |
+| Linux | `reed-<version>-linux-x64.tar.gz` | Extract it and run `install.sh`. It installs for you alone, and needs `sudo` only to allow Reed's sandbox on recent Ubuntu |
 | macOS | `reed-<version>-macos-arm64.zip` | Unzip and move `Reed.app` to Applications |
 
+On Linux, this installs the latest version, or updates it:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/Embedded-Applications-Inc/reed/main/install-linux.sh | bash
+```
+
+On Debian, Ubuntu and systems based on them it uses the `.deb` package, and elsewhere the tarball. You can read [the script](../install-linux.sh) first.
+
+- **"Potentially unsafe" on Ubuntu:** its app installer says this about any package from outside its own store. The command above avoids it.
+- **Removing it on Linux:** `sudo apt remove reed`, or `uninstall.sh` from the tarball.
 - **Not signed:** Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
 - **Opening `.md` files with a double-click:** right-click one, choose **Open with > Choose another app**, pick Reed and choose **Always**. Windows leaves this choice to you.
 - **Settings** stay in `%APPDATA%\Reed`, also after an update or removal.

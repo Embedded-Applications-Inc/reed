@@ -112,16 +112,39 @@ jobs:
 
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           sudo apt-get update
-          sudo apt-get install -y ./dist/reed-*-linux-x64.deb
-          test -s /opt/reed/resources/third-party-licenses.md
-          starts /usr/bin/reed
 
+          echo "--- The tarball: install, start, remove"
           mkdir "$RUNNER_TEMP/package"
           tar xzf dist/reed-*-linux-x64.tar.gz -C "$RUNNER_TEMP/package" --strip-components 1
-          "$RUNNER_TEMP/package/install.sh"
-          # For the tarball, people allow this themselves; install.sh tells them how.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          "$RUNNER_TEMP/package/install.sh" --yes
           starts "$HOME/.local/bin/reed"
+          "$RUNNER_TEMP/package/uninstall.sh"
+          test ! -e "$HOME/.local/opt/reed"
+          test ! -e "/etc/apparmor.d/reed-$(id -un)"
+
+          echo "--- The one-line installer, over a copy from the tarball, with a stand-in for GitHub's release"
+          "$RUNNER_TEMP/package/install.sh" --yes
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          files = sorted(pathlib.Path('dist').glob('reed-*-linux-x64.*'))
+          assets = [{'name': f.name, 'uploader': {'login': 'x'}, 'digest': 'sha256:' + hashlib.sha256(f.read_bytes()).hexdigest(),
+                     'browser_download_url': f'http://localhost:8123/{f.name}'} for f in files]
+          pathlib.Path('dist/latest.json').write_text(json.dumps({'name': 'test', 'assets': assets}, indent=2))
+          for asset in assets: asset['digest'] = 'sha256:' + '0' * 64
+          pathlib.Path('dist/damaged.json').write_text(json.dumps({'name': 'test', 'assets': assets}, indent=2))
+          PY
+          python3 -m http.server 8123 --directory dist > /dev/null 2>&1 &
+          server=$!
+          sleep 2
+          if REED_RELEASE=http://localhost:8123/damaged.json bash < install-linux.sh; then
+            echo "::error::The installer accepted a damaged download"
+            exit 1
+          fi
+          REED_RELEASE=http://localhost:8123/latest.json bash < install-linux.sh
+          kill "$server"
+          test ! -e "$HOME/.local/opt/reed"
+          test -s /opt/reed/resources/third-party-licenses.md
+          starts /usr/bin/reed
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
