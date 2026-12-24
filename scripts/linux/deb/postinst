@@ -1,0 +1,22 @@
+#!/bin/sh
+# Recent Ubuntu versions let a program use the sandbox that Reed needs (user namespaces) only when
+# an AppArmor profile allows it, as the Chrome and VS Code packages do. Older systems need nothing.
+set -e
+PROFILE=/etc/apparmor.d/reed
+if [ "$1" = configure ] && [ -e /etc/apparmor.d/abi/4.0 ]; then
+  cat > "$PROFILE" <<'PROFILE'
+# Written by the reed package and removed with it.
+abi <abi/4.0>,
+include <tunables/global>
+profile reed /opt/reed/reed flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/reed>
+}
+PROFILE
+  if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+    apparmor_parser -r -T -W "$PROFILE" || true
+  fi
+fi
+exit 0

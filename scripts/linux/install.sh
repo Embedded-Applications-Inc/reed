@@ -37,7 +37,8 @@ echo "Reed is installed. Start it from your app menu, or run: reed [file.md]"
 if [[ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" == 1 ]]; then
   cat <<EOF
 
-This system restricts sandboxed apps. If Reed does not start, allow it once with:
+This system restricts sandboxed apps. The .deb package sets this up for you; with this
+install, if Reed does not start, allow it once with:
 
   sudo tee /etc/apparmor.d/reed >/dev/null <<'PROFILE'
 abi <abi/4.0>,

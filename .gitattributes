@@ -4,3 +4,4 @@
 
 # Sample documents test exact bytes, so git must not change their line endings
 test/samples/** -text
+scripts/linux/deb/* text eol=lf

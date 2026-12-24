@@ -12,7 +12,8 @@ A small desktop Markdown editor in the style of Typora. How it was built is in [
 | --- | --- | --- |
 | Windows | `reed-<version>-windows-x64-setup.exe` | Run it. It installs for you alone or for all users |
 | Windows | `reed-<version>-windows-x64.zip` | Unzip anywhere and run `Reed.exe` |
-| Linux | `reed-<version>-linux-x64.tar.gz` | Extract it and run `install.sh` |
+| Linux (Debian, Ubuntu) | `reed-<version>-linux-x64.deb` | `sudo apt install ./reed-<version>-linux-x64.deb`. It installs for all users and lets Reed use its sandbox on recent Ubuntu |
+| Linux | `reed-<version>-linux-x64.tar.gz` | Extract it and run `install.sh`. It installs for you alone, without `sudo` |
 | macOS | `reed-<version>-macos-arm64.zip` | Unzip and move `Reed.app` to Applications |
 
 - **Not signed:** Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.

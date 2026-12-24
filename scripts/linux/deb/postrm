@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+PROFILE=/etc/apparmor.d/reed
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  if [ -e "$PROFILE" ]; then
+    if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
+      apparmor_parser -R "$PROFILE" 2>/dev/null || true
+    fi
+    rm -f "$PROFILE"
+  fi
+fi
+exit 0

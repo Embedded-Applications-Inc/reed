@@ -3,6 +3,7 @@
  *
  *   Windows  reed-<version>-windows-x64-setup.exe and reed-<version>-windows-x64.zip
  *   Linux    reed-<version>-linux-<x64|arm64>.tar.gz, with install.sh in it
+ *            and reed-<version>-linux-<x64|arm64>.deb, when dpkg-deb is there
  *   macOS    reed-<version>-macos-<x64|arm64>.zip, with Reed.app in it
  *
  *   npm run package
@@ -13,7 +14,7 @@
  * They use it when REED_APP names its program, which this prints.
  */
 import { execFileSync } from 'node:child_process'
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -36,6 +37,7 @@ console.log(`Version ${version}, build ${build}`)
 
 // Fail before the slow work.
 const innoSetup = platform === 'win32' && !forTests ? findInnoSetup() : null
+const dpkgDeb = platform === 'linux' && !forTests && hasProgram('dpkg-deb')
 
 run(process.execPath, ['node_modules/electron-vite/bin/electron-vite.js', 'build', '--logLevel', 'warn'])
 
@@ -132,6 +134,66 @@ async function packLinux(folder) {
   }
   run('tar', ['-C', work, '-czf', `dist/${name}.tar.gz`, name])
   console.log(`Built dist/${name}.tar.gz`)
+  if (dpkgDeb) packDeb(`${folder}/reed`)
+  else console.log('Skipped the .deb package: it needs dpkg-deb')
+}
+
+/** A Debian package that installs for all users in /opt/reed and lets Reed use its sandbox under AppArmor. */
+function packDeb(app) {
+  const root = join(work, 'deb')
+  const debArch = { x64: 'amd64', arm64: 'arm64' }[arch]
+  mkdirSync(`${root}/DEBIAN`, { recursive: true })
+  mkdirSync(`${root}/usr/bin`, { recursive: true })
+  mkdirSync(`${root}/usr/share/applications`, { recursive: true })
+  mkdirSync(`${root}/usr/share/icons/hicolor/512x512/apps`, { recursive: true })
+  cpSync(app, `${root}/opt/reed`, { recursive: true, verbatimSymlinks: true })
+  symlinkSync('/opt/reed/reed', `${root}/usr/bin/reed`)
+  cpSync('assets/icon/reed.png', `${root}/usr/share/icons/hicolor/512x512/apps/com.embeddedinc.reed.png`)
+  writeFileSync(
+    `${root}/usr/share/applications/com.embeddedinc.reed.desktop`,
+    [
+      '[Desktop Entry]',
+      'Type=Application',
+      'Name=Reed',
+      'GenericName=Markdown editor',
+      'Comment=Write Markdown',
+      'Exec=/opt/reed/reed %F',
+      'Icon=com.embeddedinc.reed',
+      'Terminal=false',
+      'Categories=Office;TextEditor;',
+      'MimeType=text/markdown;',
+      'StartupWMClass=Reed',
+      '',
+    ].join('\n'),
+  )
+  for (const script of ['postinst', 'postrm']) {
+    cpSync(`scripts/linux/deb/${script}`, `${root}/DEBIAN/${script}`)
+    chmodSync(`${root}/DEBIAN/${script}`, 0o755)
+  }
+  const kib = Number(execFileSync('du', ['-sk', '--exclude=DEBIAN', root], { encoding: 'utf8' }).split('\t')[0])
+  writeFileSync(
+    `${root}/DEBIAN/control`,
+    [
+      'Package: reed',
+      `Version: ${version}`,
+      `Architecture: ${debArch}`,
+      `Maintainer: ${author}`,
+      `Installed-Size: ${kib}`,
+      'Section: editors',
+      'Priority: optional',
+      // What Electron needs that a desktop system may lack. Ubuntu 24.04 renamed some of them.
+      'Depends: libgtk-3-0 | libgtk-3-0t64, libnss3, libgbm1, libasound2 | libasound2t64, libxss1, libxtst6, xdg-utils',
+      `Description: ${description}`,
+      ' Reed shows Markdown, tables, math and Mermaid diagrams as they will look,',
+      ' and shows the source where the cursor is.',
+      '',
+    ].join('\n'),
+  )
+  // Owned by root whoever builds it; xz, because older dpkg cannot read zstd.
+  run('chmod', ['-R', 'u+rwX,go+rX,go-w', root])
+  const deb = `dist/${name}.deb`
+  run('dpkg-deb', ['--root-owner-group', '-Zxz', '--build', root, deb])
+  console.log(`Built ${deb}`)
 }
 
 function packMac(folder) {
@@ -158,6 +220,15 @@ function findVersion() {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
   const [, tag, since] = /^v(\d+\.\d+\.\d+)-(\d+)-g/.exec(git('describe', '--tags', '--long', '--match', 'v[0-9]*', '--always')) ?? []
   return tag ? { version: tag, build: since } : { version: about.version, build: git('rev-list', '--count', 'HEAD') }
+}
+
+function hasProgram(program) {
+  try {
+    execFileSync(program, ['--version'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Inno Setup's compiler. Its installer does not add it to PATH. */
