@@ -64,10 +64,12 @@ const [built] = await packager({
   appVersion: version,
   buildVersion: `${version}.${build}`,
   appBundleId: 'com.embeddedinc.reed',
-  appCopyright: `© ${new Date().getFullYear()} Embedded Inc.`,
+  appCopyright: `© ${new Date().getFullYear()} Embedded Applications, Inc. MIT License.`,
   appCategoryType: 'public.app-category.productivity',
   icon: 'assets/icon/reed',
   asar: true,
+  // In the resources folder. Electron's own licenses are next to the program.
+  extraResource: ['LICENSE', collectLicenses()],
   prune: false,
   win32metadata: { CompanyName: 'Embedded Inc.', FileDescription: productName, ProductName: productName },
   extendInfo: {
@@ -201,6 +203,21 @@ function packMac(folder) {
   // Keeps the links inside the app, which ordinary zip tools do not.
   run('ditto', ['-c', '-k', '--keepParent', `${folder}/Reed.app`, `dist/${name}.zip`])
   console.log(`Built dist/${name}.zip`)
+}
+
+/**
+ * The licenses of the libraries built into Reed, in one file. The build lists the libraries' own;
+ * this adds the notices some of them (Mermaid) carry for code they include from others.
+ */
+function collectLicenses() {
+  const listed = readFileSync('out/ui/third-party-licenses.md', 'utf8')
+  const notices = [...listed.matchAll(/^## (\S+) - /gm)]
+    .map(([, library]) => `node_modules/${library}/THIRD_PARTY_NOTICES`)
+    .filter((path) => existsSync(path))
+    .map((path) => readFileSync(path, 'utf8').trim())
+  const file = join(work, 'third-party-licenses.md')
+  writeFileSync(file, [listed.trim(), ...notices, ''].join('\n\n'))
+  return file
 }
 
 /** Renames a folder. On Windows, a virus scanner can hold a new program for some seconds. */
