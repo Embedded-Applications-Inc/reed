@@ -60,7 +60,7 @@ EOF
   if [[ "$answer" =~ ^([Yy].*)?$ ]] && allow; then
     echo "Allowed. Reed is ready."
   else
-    echo "Reed will not start yet. To allow it, run this again: $HERE/install.sh --yes"
+    echo "Reed will not start until you do. To allow it, install it again and answer yes."
     echo "Or install the .deb package instead, which needs no extra step."
   fi
 fi
