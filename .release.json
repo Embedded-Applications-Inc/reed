@@ -1,5 +1,9 @@
 {
-  "build": "npm run package",
+  "build": {
+    "windows": "npm run package",
+    "linux": "bash -c '. \"$HOME/.nvm/nvm.sh\" && npm run package'",
+    "macos": "npm run package"
+  },
   "releaseBranches": [
     "main"
   ],
