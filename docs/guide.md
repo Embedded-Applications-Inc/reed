@@ -69,7 +69,12 @@ To run the app tests on the packed program, make one with `node scripts/package.
 
 ## Releasing
 
-Sprig's Build button uses `.release.json`, or run `npm run package`. The Windows installer needs Inno Setup: `winget install JRSoftware.InnoSetup`. The version is that of the last release tag, such as `v1.0.0`, and each system's package is built on that system.
+Push a version tag such as `v1.0.3` to GitHub. The [Release packages](../.github/workflows/release.yml) workflow then tests Reed on Linux and Windows, builds both systems' packages, checks that they install and start, and attaches them to that tag's release. If there is no release yet, it makes a draft with the tag's message as the notes. Check it and publish it.
+
+- To build an existing tag again, or for one system only, use **Actions > Release packages > Run workflow**.
+- Pushing a branch runs the same tests and builds, without a release.
+
+To build on your own computer, run `npm run package`, or use Sprig's Build button, which reads `.release.json`. The Windows installer needs Inno Setup: `winget install JRSoftware.InnoSetup`. The version is that of the last release tag, and each system's package is built on that system.
 
 The licenses of the libraries built into Reed are collected during the build, and are in `resources/third-party-licenses.md` in the installed app.
 
