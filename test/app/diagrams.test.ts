@@ -29,7 +29,8 @@ it('draws every kind in the sample document, and names what is wrong with its tw
       if (element.scrollTop === before) element.scrollTop = 0
     })
     return `${drawn.size} drawn, ${wrong.size} wrong`
-  }, { timeout: 15_000 }).toBe('10 drawn, 4 wrong')
+    // Slow enough for each to be drawn while it is in the window.
+  }, { timeout: 30_000, interval: 250 }).toBe('10 drawn, 4 wrong')
   // In any order, because each is reported when it is ready.
   expect([...wrong]).toEqual(expect.arrayContaining([
     '\\frac{1',
@@ -37,7 +38,7 @@ it('draws every kind in the sample document, and names what is wrong with its tw
     expect.stringMatching(/^Diagram problem\. Line 2: /),
     'Diagram problem. Unknown diagram type. The first line should name one, such as "flowchart LR".',
   ]))
-})
+}, 40_000)
 
 it('keeps the last good diagram while the source has a mistake', async () => {
   const page = await reed.start(await reed.write('a.md', `x\n\n${FLOW}\n\nend\n`))

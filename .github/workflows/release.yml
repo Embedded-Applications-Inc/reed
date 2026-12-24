@@ -68,10 +68,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             # The test copy has no AppArmor profile, which Ubuntu wants for the app's sandbox.
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            sudo apt-get update
-            sudo apt-get install -y xdotool
-            # The virtual screen's own pointer starts over the window, where it interrupts dragging.
-            xvfb-run --auto-servernum bash -c "xdotool mousemove 0 0 && $tests"
+            xvfb-run --auto-servernum $tests
           else
             $tests
           fi
