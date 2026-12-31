@@ -11,7 +11,7 @@ export { redrawPreview }
 export type { PreviewOptions }
 
 /** Shows Markdown as it will look, with the source appearing around the cursor. */
-export function preview(options: PreviewOptions, openLink: (target: string) => void): Extension {
+export function preview(options: PreviewOptions, openLink: (target: string, otherWindow: boolean) => void): Extension {
   const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
@@ -48,7 +48,7 @@ export function preview(options: PreviewOptions, openLink: (target: string) => v
         const target = linkUnder(view, event, event.target)
         if (target !== null) {
           event.preventDefault()
-          openLink(target)
+          openLink(target, event.shiftKey)
           return true
         }
       }

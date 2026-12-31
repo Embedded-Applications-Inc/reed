@@ -70,15 +70,21 @@ export class RecentFiles {
 export const THEMES = ['system', 'light', 'dark'] as const
 export type Theme = (typeof THEMES)[number]
 
+/** Where a linked document opens. */
+export const LINK_WINDOWS = ['new', 'same'] as const
+export type LinkWindow = (typeof LINK_WINDOWS)[number]
+
 /** Choices that hold for every window. */
 export class Settings {
   readonly #file: string
   #theme: Theme
+  #linkWindow: LinkWindow
 
   constructor(folder: string) {
     this.#file = join(folder, 'settings.json')
-    const saved = readJson(this.#file) as { theme?: unknown } | null | undefined
+    const saved = readJson(this.#file) as { theme?: unknown; linkWindow?: unknown } | null | undefined
     this.#theme = THEMES.find((theme) => theme === saved?.theme) ?? 'system'
+    this.#linkWindow = LINK_WINDOWS.find((choice) => choice === saved?.linkWindow) ?? 'new'
   }
 
   get theme(): Theme {
@@ -87,8 +93,21 @@ export class Settings {
 
   set theme(theme: Theme) {
     this.#theme = theme
+    this.#save()
+  }
+
+  get linkWindow(): LinkWindow {
+    return this.#linkWindow
+  }
+
+  set linkWindow(choice: LinkWindow) {
+    this.#linkWindow = choice
+    this.#save()
+  }
+
+  #save(): void {
     try {
-      writeJson(this.#file, { theme })
+      writeJson(this.#file, { theme: this.#theme, linkWindow: this.#linkWindow })
     } catch (error) {
       console.error('Could not save the settings', error)
     }

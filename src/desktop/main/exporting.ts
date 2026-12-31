@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { app, BrowserWindow, session } from 'electron'
+import { app, BrowserWindow, session, type WebContents } from 'electron'
 import { IMAGE_SCHEME, PRINT_SCHEME, readImage } from './images.ts'
 
-/** How long a PDF waits for images from the web. */
+/** How long a PDF or printout waits for images from the web. */
 const LOAD_TIME = 20_000
 const LETTER_COUNTRIES = new Set(['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'CR', 'GT', 'PA', 'DO', 'PR', 'SV', 'NI'])
 
@@ -26,8 +26,34 @@ export async function embedImages(html: string, documentPath: string | null): Pr
 /** Pages being printed, by the made-up host name they are loaded from. */
 const printing = new Map<string, string>()
 
-/** Prints an exported page to a PDF, in a hidden window that cannot run scripts. */
-export async function toPdf(html: string): Promise<Uint8Array> {
+export function toPdf(html: string): Promise<Uint8Array> {
+  return withPage(html, (page) =>
+    page.printToPDF({
+      pageSize: LETTER_COUNTRIES.has(app.getLocaleCountryCode()) ? 'Letter' : 'A4',
+      preferCSSPageSize: true,
+      printBackground: true,
+      generateTaggedPDF: true,
+      generateDocumentOutline: true,
+    }),
+  )
+}
+
+/** Prints an exported page through the system's print window. False if the user cancelled. */
+export function toPrinter(html: string): Promise<boolean> {
+  return withPage(
+    html,
+    (page) =>
+      new Promise((resolve, reject) => {
+        page.print({ printBackground: true, usePrinterDefaultPageSize: true }, (printed, reason) => {
+          if (printed || /cancell?ed/i.test(reason)) resolve(printed)
+          else reject(new Error(reason))
+        })
+      }),
+  )
+}
+
+/** Loads an exported page in a hidden window that cannot run scripts. */
+async function withPage<Result>(html: string, use: (page: WebContents) => Promise<Result>): Promise<Result> {
   // Kept apart from the windows with documents, and in memory only.
   const apart = session.fromPartition('reed-print')
   if (!apart.protocol.isProtocolHandled(PRINT_SCHEME)) {
@@ -51,13 +77,7 @@ export async function toPdf(html: string): Promise<Uint8Array> {
     })
     // Loading ends when every image has arrived or failed.
     await Promise.race([window.loadURL(`${PRINT_SCHEME}://${name}/`), timeUp]).finally(() => clearTimeout(timer))
-    return await window.webContents.printToPDF({
-      pageSize: LETTER_COUNTRIES.has(app.getLocaleCountryCode()) ? 'Letter' : 'A4',
-      preferCSSPageSize: true,
-      printBackground: true,
-      generateTaggedPDF: true,
-      generateDocumentOutline: true,
-    })
+    return await use(window.webContents)
   } finally {
     printing.delete(name)
     window.destroy()

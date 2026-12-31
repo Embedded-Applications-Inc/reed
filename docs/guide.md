@@ -46,6 +46,8 @@ To open a file from the command line: `npm start -- -- path/to/file.md`
 | Key | Action |
 | --- | --- |
 | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | New, open, save, save as |
+| `Ctrl+P` | Print |
+| `F5` | Show the file as it is on disk |
 | `Ctrl+B`, `Ctrl+I`, `Ctrl+K` | Bold, italic, link |
 | `Ctrl+1` to `Ctrl+6` | Heading level; press again for plain text |
 | `Ctrl+F`, `Ctrl+H` | Find, find and replace |
@@ -58,6 +60,8 @@ To open a file from the command line: `npm start -- -- path/to/file.md`
 | `Enter` on an empty list item | Move out one level, then leave the list |
 | `Enter` after an opening `$$` or code fence | Add the closing one |
 | `Ctrl+click` on a link | Open it, also in a table or diagram |
+| `Ctrl+Shift+click` on a link to a file | Open it in the same window if links open in a new one, or the other way round |
+| `Alt+Left`, `Alt+Right` | Back and forward through the files you followed links to. The side buttons of a mouse do the same |
 | `Left` or `Home` at the start of a line's text | Show the marker in front (`#`, `-`, `>`) |
 
 ## Trying it on a phone
@@ -109,7 +113,9 @@ After changing the drawing in `assets/icon/reed.svg`, `npm run icons` makes the 
 - A diagram is a code block marked `mermaid`. It is redrawn when you pause, and the last good picture stays, faded, while the source has a mistake.
 - Both work offline. [test/samples/math-and-diagrams.md](../test/samples/math-and-diagrams.md) shows every kind.
 
-## Exporting
+## Exporting and printing
+
+**File > Print** opens the system's print window. The paper looks like the PDF, on the paper size of the printer.
 
 **File > Export** makes a PDF or a web page from what is in the window, saved or not.
 
@@ -129,12 +135,18 @@ After changing the drawing in `assets/icon/reed.svg`, `npm run icons` makes the 
 
 ## Links and images
 
+- **View > Open Links In** chooses whether a linked Markdown file opens in a new window or in the same one. It holds for every window.
+- In the same window, a bar at the top lists the files you came through. Click one to return to where you were in it. If you have unsaved changes, Reed asks about them first.
+- A file that is already open in another window is shown there.
 - Images, also those in diagrams, load from the document's folder or over `https`. An online image tells its server that the document was opened, as in most Markdown editors.
 - Files on other computers (`\\server\share`) are refused unless the document is there too, because just reading one can send your Windows sign-in details to that computer.
 - A link never runs a program. Markdown files open in Reed, web links open in the browser, and other files are shown in their folder.
 
 ## How files are treated
 
+- When another program changes an open file, Reed shows the new text within about a second and stays where you were. Undo brings the old text back.
+- If you have unsaved changes, Reed keeps them and says so. **File > Reload from Disk** shows the new version instead, and saving asks before it replaces that version.
+- If the file is deleted, its text stays in the window.
 - Line endings and the byte order mark are put back as they were. A file you have not edited is never rewritten.
 - A file that mixes line endings is saved with its most common one, after a notice.
 - Files that are not UTF-8 are refused instead of being damaged.

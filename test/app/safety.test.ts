@@ -23,7 +23,10 @@ it('gives the page no access to the disk, the system or the network', async () =
   }))
   expect(found).toEqual({
     node: [],
-    host: ['close', 'exportAs', 'keepRecoveryCopy', 'load', 'onCommand', 'onDocument', 'openDropped', 'openLink', 'save', 'saveAs', 'setDirty'],
+    host: [
+      'close', 'exportAs', 'go', 'keepRecoveryCopy', 'leave', 'load', 'onCommand', 'onConflict', 'onDocument', 'openDropped', 'openLink', 'print',
+      'save', 'saveAs', 'setDirty',
+    ],
     popup: true,
     network: 'blocked',
     inlineScript: false,
