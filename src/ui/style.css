@@ -61,6 +61,49 @@ body {
   font: inherit;
 }
 
+#trail {
+  flex: none;
+  overflow-x: auto;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+
+#trail ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#trail li {
+  flex: none;
+}
+
+#trail li + li::before {
+  color: var(--quiet);
+  content: '›' / '';
+}
+
+#trail button {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
+#trail button:hover {
+  background: var(--panel);
+}
+
+#trail button[aria-current] {
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+
 #workspace {
   position: relative;
   display: flex;
@@ -118,7 +161,7 @@ body {
   font-weight: 600;
 }
 
-:is(#outline, .reed-search, #notice) :is(button, input):focus-visible {
+:is(#outline, .reed-search, #notice, #trail) :is(button, input):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }

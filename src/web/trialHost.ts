@@ -61,17 +61,31 @@ const save: FileHost['save'] = async (text) => {
 
 const host: FileHost = {
   async load(): Promise<LoadedDocument> {
-    return { name: 'Practice', text: read() ?? PRACTICE, savedText: PRACTICE, format, recovered: false, imageBase }
+    return {
+      name: 'Practice',
+      text: read() ?? PRACTICE,
+      savedText: PRACTICE,
+      format,
+      recovered: false,
+      imageBase,
+      place: null,
+      reloaded: false,
+      trail: { names: ['Practice'], current: 0 },
+    }
   },
   onDocument: () => undefined,
   onCommand: () => undefined,
+  onConflict: () => undefined,
   save,
   saveAs: save,
   exportAs: async () => ({ status: 'cancelled' }),
+  print: async () => ({ status: 'cancelled' }),
   openDropped: () => undefined,
   openLink: (target) => {
     if (/^https?:/i.test(target)) window.open(target, '_blank', 'noopener')
   },
+  go: () => undefined,
+  leave: () => undefined,
   setDirty: () => undefined,
   keepRecoveryCopy: keep,
   close: () => undefined,

@@ -15,7 +15,7 @@ Your files stay plain Markdown. Reed never reformats a document when it opens or
 - **Math and diagrams:** LaTeX formulas and Mermaid diagrams, drawn in place and offline
 - **Tables:** move between cells with `Tab`, and tidy the columns when you ask
 - **Finding your way:** an outline, find and replace, and a source view one key away
-- **Export:** a PDF, or a single web page with its images, formulas and diagrams inside
+- **Export and print:** a PDF, a single web page with its images, formulas and diagrams inside, or paper
 - **Safe with your work:** unsaved text comes back after a crash
 - **Light and dark** themes that follow your system
 

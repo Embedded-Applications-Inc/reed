@@ -12,9 +12,10 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
+import type { Place } from '../../shared/fileHost.ts'
 import { CHANNELS } from '../channels.ts'
 import { filesFromArguments } from './args.ts'
-import { DocumentWindow, MARKDOWN_FILTERS, type WindowServices } from './documentWindow.ts'
+import { DocumentWindow, MARKDOWN_FILTERS, type Visit, type WindowServices } from './documentWindow.ts'
 import { describeError, readDocument } from './files.ts'
 import { registerSchemes, serveImages } from './images.ts'
 import { linkAction } from './localLinks.ts'
@@ -128,10 +129,17 @@ async function openAll(paths: readonly string[], from?: DocumentWindow): Promise
   for (const path of paths) await openFile(path, from)
 }
 
-/** Shows a file in the window it is already open in, in `from` if that is untouched, or in a new window. */
-async function openFile(requested: string, from?: DocumentWindow): Promise<void> {
+/**
+ * Shows a file in the window it is already open in, in `from` if that is untouched, or in a new window.
+ * With a `visit` it takes the place of the document in `from`.
+ */
+async function openFile(requested: string, from?: DocumentWindow, visit?: Visit): Promise<void> {
   try {
     const path = await realpath(requested)
+    if (from && visit) {
+      if (await visitFile(path, from, visit)) services.recent.add(path)
+      return refreshMenu()
+    }
     const file = findOpen(path) ? null : await readDocument(path)
     // Checked again, because the file may have been opened while it was being read.
     const open = findOpen(path)
@@ -156,6 +164,22 @@ async function openFile(requested: string, from?: DocumentWindow): Promise<void>
   refreshMenu()
 }
 
+/** Shows a file in place of the document in `from`. False if the user wants to stay there. */
+async function visitFile(path: string, from: DocumentWindow, visit: Visit): Promise<boolean> {
+  if (from.isDirty && !findOpen(path)) {
+    // Fails before asking anything if the file cannot be shown.
+    await readDocument(path)
+    if (!(await from.mayLeave())) return false
+  }
+  return from.inTurn(async () => {
+    const file = findOpen(path) ? null : await readDocument(path)
+    const open = findOpen(path)
+    if (open) open.focus()
+    else if (file && documents.has(from)) from.visit(path, file, visit)
+    return true
+  })
+}
+
 async function openWithDialog(from: DocumentWindow | undefined): Promise<void> {
   const options = { filters: MARKDOWN_FILTERS, properties: ['openFile' as const, 'multiSelections' as const] }
   const { canceled, filePaths } = await (from ? dialog.showOpenDialog(from.window, options) : dialog.showOpenDialog(options))
@@ -171,12 +195,13 @@ async function restoreRecovered(): Promise<void> {
   }
 }
 
-async function followLink(target: string, from: DocumentWindow): Promise<void> {
+async function followLink(target: string, otherWindow: boolean, place: Place, from: DocumentWindow): Promise<void> {
   const action = linkAction(target, from.path)
   if (action?.open === 'web') await shell.openExternal(action.url)
-  // Always in a window of its own, so a document cannot replace what is in this one.
-  else if (action?.open === 'document') await openFile(action.path)
-  else if (action?.open === 'folder') shell.showItemInFolder(action.path)
+  else if (action?.open === 'document') {
+    if ((settings.linkWindow === 'same') !== otherWindow) await openFile(action.path, from, { steps: null, place })
+    else await openFile(action.path)
+  } else if (action?.open === 'folder') shell.showItemInFolder(action.path)
   else {
     await dialog.showMessageBox(from.window, {
       type: 'info',
@@ -202,10 +227,16 @@ function refreshMenu(): void {
         nativeTheme.themeSource = theme
         refreshMenu()
       },
+      setLinkWindow: (choice) => {
+        settings.linkWindow = choice
+        refreshMenu()
+      },
+      reload: (window) => void documentIn(window)?.reload(),
       command: (command, window) => documentIn(window)?.send(command),
     },
     services.recent.paths,
     settings.theme,
+    settings.linkWindow,
   )
   Menu.setApplicationMenu(menu)
 }
@@ -226,6 +257,12 @@ function listen(): void {
     return value
   }
 
+  const requirePlace = (value: unknown): Place => {
+    const { cursor, top } = (value ?? {}) as Record<keyof Place, unknown>
+    const position = (number: unknown): number => (Number.isSafeInteger(number) ? Math.max(0, number as number) : 0)
+    return { cursor: position(cursor), top: position(top) }
+  }
+
   ipcMain.handle(CHANNELS.load, (event) => required(event).document())
   for (const [channel, chooseName] of [[CHANNELS.save, false], [CHANNELS.saveAs, true]] as const) {
     ipcMain.handle(channel, async (event, text: unknown) => {
@@ -239,10 +276,19 @@ function listen(): void {
     if (kind !== 'html' && kind !== 'pdf') throw new TypeError('Unknown format')
     return required(event).exportAs(kind, requireText(html))
   })
-  ipcMain.on(CHANNELS.openLink, (event, target: unknown) => {
+  ipcMain.handle(CHANNELS.print, (event, html: unknown) => required(event).print(requireText(html)))
+  ipcMain.on(CHANNELS.openLink, (event, target: unknown, otherWindow: unknown, place: unknown) => {
     const from = sender(event)
-    if (from && typeof target === 'string') followLink(target, from).catch((error: unknown) => console.error('Could not open a link', error))
+    if (!from || typeof target !== 'string') return
+    followLink(target, otherWindow === true, requirePlace(place), from).catch((error: unknown) => console.error('Could not open a link', error))
   })
+  ipcMain.on(CHANNELS.go, (event, steps: unknown, place: unknown) => {
+    const from = sender(event)
+    if (!from || !Number.isSafeInteger(steps)) return
+    const stop = from.stopAt(steps as number)
+    if (stop) void openFile(stop.path, from, { steps: steps as number, place: requirePlace(place) })
+  })
+  ipcMain.on(CHANNELS.leave, (event, saved: unknown) => sender(event)?.leave(saved === true))
   ipcMain.on(CHANNELS.setDirty, (event, dirty: unknown) => sender(event)?.setDirty(dirty === true))
   ipcMain.on(CHANNELS.keepRecoveryCopy, (event, text: unknown) => {
     if (typeof text === 'string') sender(event)?.keepRecoveryCopy(text)

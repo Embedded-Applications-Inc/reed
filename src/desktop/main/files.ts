@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { constants } from 'node:fs'
+import { constants, unwatchFile, watchFile, type Stats } from 'node:fs'
 import { access, chmod, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -32,6 +32,23 @@ export async function hashOnDisk(path: string): Promise<string | null> {
     if (errorCode(error) === 'ENOENT') return null
     throw error
   }
+}
+
+/** How often an open file is checked for changes. */
+const WATCH_INTERVAL = 1000
+
+/**
+ * Calls `onChange` when the file at a path was written or replaced, until the returned function is called.
+ * Looking at the file regularly also works on network drives and when a program swaps in a new file,
+ * where notifications from the system do not.
+ */
+export function watchDocument(path: string, onChange: () => void): () => void {
+  const listener = (now: Stats): void => {
+    // All zero while there is no file.
+    if (now.mtimeMs !== 0) onChange()
+  }
+  watchFile(path, { interval: WATCH_INTERVAL, persistent: false }, listener)
+  return () => unwatchFile(path, listener)
 }
 
 /**

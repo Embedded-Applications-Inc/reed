@@ -5,6 +5,7 @@ import type { ExportKind, FileHost, HostCommand, LoadedDocument, SaveResult } fr
 import type { TextFormat } from '../shared/textFormat.ts'
 import { countWords } from '../shared/wordCount.ts'
 import { OutlinePanel } from './outlinePanel.ts'
+import { TrailBar } from './trailBar.ts'
 
 declare global {
   interface Window {
@@ -43,7 +44,7 @@ const editor = createEditor({
     scheduleRecoveryCopy()
   },
   onUpdate: scheduleDetails,
-  onOpenLink: (target) => host.openLink(target),
+  onOpenLink: (target, otherWindow) => host.openLink(target, otherWindow, editor.place()),
   imageUrl: (source) => imageUrl(imageBase, source),
 })
 
@@ -52,6 +53,9 @@ const outline = new OutlinePanel(element('outline'), (item) => {
   if (matchMedia('(max-width: 700px)').matches) outline.toggle()
   editor.goTo(item.position)
 })
+
+const goAlongTrail = (steps: number): void => host.go(steps, editor.place())
+const trail = new TrailBar(element('trail'), goAlongTrail)
 
 function scheduleDetails(): void {
   clearTimeout(detailsTimer)
@@ -101,7 +105,11 @@ function showFormat(format: TextFormat): void {
 function showDocument(loaded: LoadedDocument): void {
   imageBase = loaded.imageBase
   documentName = loaded.name
-  editor.show(loaded.text, loaded.savedText)
+  if (loaded.reloaded) {
+    editor.update(loaded.text)
+    editor.refreshImages()
+  } else editor.show(loaded.text, loaded.savedText, loaded.place)
+  trail.show(loaded.trail)
   dirty = loaded.text !== loaded.savedText
   host.setDirty(dirty)
   setDirty(dirty)
@@ -111,7 +119,8 @@ function showDocument(loaded: LoadedDocument): void {
   if (loaded.recovered) showNotice('Reed closed before these changes were saved. They have been brought back, but are not saved yet.')
   else if (loaded.format.mixedLineEndings) showNotice(`This file mixes line endings. If you edit and save it, every line will use ${kind}.`)
   else showNotice(null)
-  editor.focus()
+  if (loaded.reloaded) saveState.textContent = 'Updated from disk'
+  else editor.focus()
 }
 
 async function save(chooseName: boolean): Promise<SaveResult> {
@@ -126,6 +135,7 @@ async function save(chooseName: boolean): Promise<SaveResult> {
     scheduleRecoveryCopy()
     showFormat(result.format)
     documentName = result.name
+    trail.rename(result.name)
     if (result.imageBase !== imageBase) {
       imageBase = result.imageBase
       editor.refreshImages()
@@ -138,30 +148,30 @@ async function save(chooseName: boolean): Promise<SaveResult> {
 
 let exporting = false
 
-async function exportAs(kind: ExportKind): Promise<void> {
+async function exportAs(kind: ExportKind | 'print'): Promise<void> {
   if (exporting) return
   exporting = true
-  saveState.textContent = 'Exporting…'
+  saveState.textContent = kind === 'print' ? 'Printing…' : 'Exporting…'
   let done: string | null = null
   try {
     const { exportPage } = await import('../editor/export/page.ts')
     const { html, mistakes } = await exportPage(editor.text(), {
       name: documentName,
       imageUrl: (source) => imageUrl(imageBase, source),
-      forPaper: kind === 'pdf',
+      forPaper: kind !== 'html',
     })
-    const result = await host.exportAs(kind, html)
-    if (result.status === 'saved') {
-      done = `Exported ${result.name}`
+    const result = await (kind === 'print' ? host.print(html) : host.exportAs(kind, html))
+    if (result.status === 'saved' || result.status === 'printed') {
+      done = result.status === 'saved' ? `Exported ${result.name}` : 'Sent to the printer'
       const problems = [
         mistakes > 0 && count(mistakes, 'formula or diagram has a mistake, so its source is shown.', 'formulas or diagrams have mistakes, so their source is shown.'),
         result.missing > 0 && count(result.missing, 'image was not found.', 'images were not found.'),
       ].filter((problem) => problem !== false)
-      if (problems.length > 0) showNotice(`Exported ${result.name}. ${problems.join(' ')}`)
+      if (problems.length > 0) showNotice(`${done}. ${problems.join(' ')}`)
     }
   } catch (error) {
     console.error(error)
-    showNotice('Reed could not export this document.')
+    showNotice(`Reed could not ${kind === 'print' ? 'print' : 'export'} this document.`)
   } finally {
     exporting = false
     saveState.textContent = done ?? (dirty ? 'Unsaved changes' : '')
@@ -171,6 +181,9 @@ async function exportAs(kind: ExportKind): Promise<void> {
 const count = (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`
 
 host.onDocument(showDocument)
+host.onConflict(() =>
+  showNotice('Another program changed this file. Your unsaved changes are still here. To see the new version instead, choose File > Reload from Disk.'),
+)
 
 function run(command: HostCommand): void {
   switch (command) {
@@ -182,10 +195,21 @@ function run(command: HostCommand): void {
       return void save(false).then((result) => {
         if (result.status === 'saved') host.close()
       })
+    case 'saveAndLeave':
+      return void save(false).then(
+        (result) => host.leave(result.status === 'saved'),
+        () => host.leave(false),
+      )
     case 'exportHtml':
       return void exportAs('html')
     case 'exportPdf':
       return void exportAs('pdf')
+    case 'print':
+      return void exportAs('print')
+    case 'back':
+      return goAlongTrail(-1)
+    case 'forward':
+      return goAlongTrail(1)
     case 'outline':
       outline.toggle()
       return showDetails()
@@ -195,8 +219,19 @@ function run(command: HostCommand): void {
 }
 host.onCommand(run)
 
+// Alt with an arrow moves by a word there.
+const isMac = /Mac/.test(navigator.platform)
+
+function trailCommand(event: KeyboardEvent): HostCommand | null {
+  if (event.shiftKey || event.ctrlKey || event.altKey === isMac || event.metaKey !== isMac) return null
+  if (event.key === (isMac ? '[' : 'ArrowLeft')) return 'back'
+  return event.key === (isMac ? ']' : 'ArrowRight') ? 'forward' : null
+}
+
 /** Keys that work wherever the cursor is, also in the search field and the outline. */
 function commandFor(event: KeyboardEvent): HostCommand | null {
+  const alongTrail = trailCommand(event)
+  if (alongTrail) return alongTrail
   if (event.key === 'F3') return event.shiftKey ? 'findPrevious' : 'findNext'
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null
   if (event.key === '/') return 'sourceView'
@@ -212,6 +247,12 @@ window.addEventListener('keydown', (event) => {
   event.stopPropagation()
   run(command)
 }, true)
+// The back and forward buttons that some mice have.
+window.addEventListener('mouseup', (event) => {
+  if (event.button !== 3 && event.button !== 4) return
+  event.preventDefault()
+  goAlongTrail(event.button === 3 ? -1 : 1)
+})
 element('notice-close').addEventListener('click', () => {
   showNotice(null)
   editor.focus()

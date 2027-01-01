@@ -1,18 +1,20 @@
 import { basename, dirname } from 'node:path'
 import { app, Menu, type BaseWindow, type MenuItemConstructorOptions } from 'electron'
 import type { HostCommand } from '../../shared/fileHost.ts'
-import { THEMES, type Theme } from './store.ts'
+import { LINK_WINDOWS, THEMES, type LinkWindow, type Theme } from './store.ts'
 
 export interface MenuActions {
   newWindow(): void
   open(from: BaseWindow | undefined): void
   openRecent(path: string, from: BaseWindow | undefined): void
   clearRecent(): void
+  reload(window: BaseWindow | undefined): void
   setTheme(theme: Theme): void
+  setLinkWindow(choice: LinkWindow): void
   command(command: HostCommand, window: BaseWindow | undefined): void
 }
 
-export function buildMenu(actions: MenuActions, recent: readonly string[], theme: Theme): Menu {
+export function buildMenu(actions: MenuActions, recent: readonly string[], theme: Theme, linkWindow: LinkWindow): Menu {
   const mac = process.platform === 'darwin'
   const separator: MenuItemConstructorOptions = { type: 'separator' }
   // The page handles these keys itself, so the menu only shows them.
@@ -43,6 +45,8 @@ export function buildMenu(actions: MenuActions, recent: readonly string[], theme
         separator,
         { id: 'save', label: '&Save', accelerator: 'CmdOrCtrl+S', click: command('save') },
         { id: 'saveAs', label: 'Save &As…', accelerator: 'CmdOrCtrl+Shift+S', click: command('saveAs') },
+        { id: 'reload', label: '&Reload from Disk', accelerator: mac ? 'Cmd+R' : 'F5', click: (_item, window) => actions.reload(window) },
+        separator,
         {
           label: '&Export',
           submenu: [
@@ -50,6 +54,7 @@ export function buildMenu(actions: MenuActions, recent: readonly string[], theme
             { id: 'exportHtml', label: '&HTML…', click: command('exportHtml') },
           ],
         },
+        { id: 'print', label: '&Print…', accelerator: 'CmdOrCtrl+P', click: command('print') },
         separator,
         { label: '&Close Window', role: 'close' },
         ...(mac ? [] : [{ label: 'E&xit', role: 'quit' } as const]),
@@ -103,6 +108,19 @@ export function buildMenu(actions: MenuActions, recent: readonly string[], theme
     {
       label: '&View',
       submenu: [
+        { id: 'back', label: '&Back', accelerator: mac ? 'Cmd+[' : 'Alt+Left', ...shownOnly, click: command('back') },
+        { id: 'forward', label: '&Forward', accelerator: mac ? 'Cmd+]' : 'Alt+Right', ...shownOnly, click: command('forward') },
+        {
+          label: 'Open &Links In',
+          submenu: LINK_WINDOWS.map((name) => ({
+            id: `links-${name}`,
+            label: { new: '&New Window', same: '&Same Window' }[name],
+            type: 'radio' as const,
+            checked: name === linkWindow,
+            click: () => actions.setLinkWindow(name),
+          })),
+        },
+        separator,
         { id: 'outline', label: '&Outline', accelerator: 'CmdOrCtrl+Shift+O', ...shownOnly, click: command('outline') },
         { id: 'sourceView', label: '&Source View', accelerator: 'CmdOrCtrl+/', ...shownOnly, click: command('sourceView') },
         separator,
